@@ -1,0 +1,205 @@
+{block name="extra-panel" append}
+{if isset($brajanek_overdue) && $brajanek_overdue.count > 0}
+{literal}
+<style>
+#brajanek-fixed-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 99999;
+    background: #c40000;
+    color: #ffffff;
+    text-align: center;
+    font-weight: bold;
+    font-size: 16px;
+    padding: 10px 15px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    animation: brajanek-blink 1s steps(2, start) infinite;
+}
+@keyframes brajanek-blink {
+    to { filter: brightness(1.6); }
+}
+#brajanek-overdue-box {
+    width: 100%;
+    border-collapse: collapse;
+    border: 2px solid #c40000 !important;
+    font-size: 13px;
+    box-shadow: 0 2px 8px rgba(196, 0, 0, 0.25);
+}
+#brajanek-overdue-box > thead > tr:first-child > th {
+    background: #8f0000 !important;
+    color: #ffffff !important;
+    font-size: 15px;
+    padding: 9px 10px;
+    text-align: center;
+}
+#brajanek-overdue-box > thead > tr:nth-child(2) > th {
+    background: #c40000 !important;
+    color: #ffffff !important;
+    padding: 6px 8px;
+    text-align: left;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+#brajanek-overdue-box td {
+    padding: 7px 8px;
+    border-bottom: 1px solid #f2d5d5;
+    vertical-align: middle;
+}
+#brajanek-overdue-box tbody tr:nth-child(even) {
+    background: #fdf6f6;
+}
+#brajanek-overdue-box tbody tr:hover {
+    background: #ffe4e4;
+}
+#brajanek-overdue-box td.brajanek-date {
+    width: 165px;
+    white-space: nowrap;
+}
+#brajanek-overdue-box .brajanek-date-val {
+    font-weight: bold;
+    color: #333333;
+}
+#brajanek-overdue-box .brajanek-overdue-badge {
+    display: inline-block;
+    margin-top: 4px;
+    background: #c40000;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 1px 9px;
+    font-size: 11px;
+    font-weight: bold;
+}
+#brajanek-overdue-box tr.brajanek-escalated {
+    background: #ffd9d9 !important;
+}
+#brajanek-overdue-box tr.brajanek-escalated:hover {
+    background: #ffc4c4 !important;
+}
+#brajanek-overdue-box tr.brajanek-escalated .brajanek-overdue-badge {
+    background: #8f0000;
+    font-size: 12px;
+    padding: 2px 10px;
+}
+#brajanek-stats {
+    margin: 0 0 8px 0;
+    padding: 6px 12px;
+    background: #f2f2f2;
+    border: 1px solid #d0d0d0;
+    border-radius: 3px;
+    color: #444444;
+    font-size: 12px;
+}
+#brajanek-overdue-box td.brajanek-title a {
+    color: #8f0000;
+    font-weight: bold;
+    text-decoration: none;
+}
+#brajanek-overdue-box td.brajanek-title a:hover {
+    text-decoration: underline;
+}
+#brajanek-overdue-box .brajanek-type-badge {
+    display: inline-block;
+    background: #f6e8e8;
+    color: #8f0000;
+    border: 1px solid #e3b8b8;
+    border-radius: 10px;
+    padding: 2px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+#brajanek-overdue-box td.brajanek-assigned {
+    color: #555555;
+    font-size: 12px;
+}
+#brajanek-adnotation {
+    margin: 0 0 8px 0;
+    padding: 8px 12px;
+    background: #fff8e6;
+    border: 1px solid #e6c34a;
+    border-left: 5px solid #e6a800;
+    color: #6b5300;
+    font-size: 13px;
+    border-radius: 3px;
+}
+#brajanek-adnotation i {
+    color: #e6a800;
+    margin-right: 5px;
+}
+#brajanek-overdue-box .brajanek-nofeedback-badge {
+    display: inline-block;
+    margin-left: 7px;
+    background: #e6a800;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 1px 9px;
+    font-size: 11px;
+    font-weight: bold;
+    vertical-align: middle;
+}
+</style>
+{/literal}
+<div id="brajanek-fixed-banner">
+    <i class="fas fa-exclamation-triangle"></i>
+    UWAGA! Masz {$brajanek_overdue.total} przeterminowanych (niezamkniętych) wydarzeń w terminarzu. Zamknij je TERAZ!
+    <i class="fas fa-exclamation-triangle"></i>
+</div>
+<div id="brajanek-adnotation">
+    <i class="fas fa-comment-dots"></i>
+    Adnotacja: zamykane zgłoszenie musi zawierać informację zwrotną — przed zamknięciem opisz w wydarzeniu, co zostało zrobione (wiersze z plakietką „brak informacji zwrotnej” nie mają jeszcze opisu).
+</div>
+<div id="brajanek-stats">
+    <i class="fas fa-chart-line"></i>
+    Twoje statystyki: zamknięte przez Ciebie w tym tygodniu: <strong>{$brajanek_stats.closed_this_week}</strong> · zaległe przypisane do Ciebie: <strong>{$brajanek_overdue.total}</strong>
+</div>
+<table class="lmsbox" id="brajanek-overdue-box">
+    <thead>
+        <tr>
+            <th class="text-center" colspan="5">
+                <i class="fas fa-exclamation-triangle"></i>
+                Przeterminowane wydarzenia w terminarzu — zamknij je w terminie! ({$brajanek_overdue.total})
+            </th>
+        </tr>
+        <tr>
+            <th>Data i zaległość</th>
+            <th>Tytuł</th>
+            <th>Typ</th>
+            <th>Klient</th>
+            <th>Przypisani</th>
+        </tr>
+    </thead>
+    <tbody>
+        {foreach from=$brajanek_overdue.events item=event}
+            <tr class="brajanek-overdue-row{if $event.escalated} brajanek-escalated{/if}">
+                <td class="brajanek-date">
+                    <span class="brajanek-date-val" title="koniec: {$event.ends|date_format:"%Y-%m-%d %H:%M"}">{$event.begints|date_format:"%Y-%m-%d %H:%M"}</span>
+                    <br>
+                    <span class="brajanek-overdue-badge">{$event.overdue_badge}</span>
+                </td>
+                <td class="brajanek-title">
+                    <a href="?m=eventinfo&id={$event.id}" title="Otwórz wydarzenie, opisz wykonanie i zamknij">&#9998; {$event.title}</a>
+                    {if $event.feedback_missing}<span class="brajanek-nofeedback-badge" title="Brak opisu/notatki — przy zamknięciu dopisz informację zwrotną">brak informacji zwrotnej</span>{/if}
+                </td>
+                <td><span class="brajanek-type-badge">{$event.typename}</span></td>
+                <td>
+                    {if $event.customerid}
+                        <a href="?m=customerinfo&id={$event.customerid}">{$event.customername}</a>
+                    {else}
+                        -
+                    {/if}
+                </td>
+                <td class="brajanek-assigned">
+                    {if $event.assignedstr}
+                        {$event.assignedstr}
+                    {else}
+                        {$event.username}
+                    {/if}
+                </td>
+            </tr>
+        {/foreach}
+    </tbody>
+</table>
+{/if}
+{/block}

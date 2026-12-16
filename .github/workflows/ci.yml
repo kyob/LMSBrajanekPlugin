@@ -1,0 +1,26 @@
+# Wygenerowane przez workflow-kit. Uruchamia scripts/check.sh na każdym pushu i PR.
+name: ci
+on: [push, pull_request]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # actions/checkout nie obsługuje repo SHA-256 (actions/checkout#1843), więc git ręcznie.
+      - name: Checkout (SHA-1 i SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          fmt=sha1; [ ${#GITHUB_SHA} -eq 64 ] && fmt=sha256
+          git init -q --object-format=$fmt .
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth 1 "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: check
+        run: ./scripts/check.sh

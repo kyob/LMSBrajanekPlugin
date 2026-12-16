@@ -1,0 +1,19 @@
+{
+  "kit_version": "0.2.0",
+  "stack": ["php"],
+  "check_command": "./scripts/check.sh",
+  "check_timeout": 300,
+  "format": {},
+  "forbidden_hosts": ["HOST_LMS", "HOST_PRODUKCYJNY_LMS"],
+  "protected_branches": ["main"],
+  "stop_gate": true,
+  "stop_max_retries": 3,
+  "autonomy": "two-gates",
+  "deploy": "manual",
+  "security_checks": true,
+  "project_type": "other",
+  "template_values": {
+    "project_summary": "LMSBrajanekPlugin — plugin LMS+ pokazujący na stronie startowej przeterminowane wydarzenia przypisane do zalogowanego użytkownika, z wymuszaniem informacji zwrotnej przy zamykaniu.",
+    "extra_commands": "Wdrożenie na SERWER_TESTOWY (SERWER_TESTOWY_LMS): ręcznie przez scp + sudo, tylko po zgodzie człowieka."
+  }
+}
