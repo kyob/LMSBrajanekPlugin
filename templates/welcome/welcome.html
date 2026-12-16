@@ -20,6 +20,11 @@
 @keyframes brajanek-blink {
     to { filter: brightness(1.6); }
 }
+@media (prefers-reduced-motion: reduce) {
+    #brajanek-fixed-banner { animation: none; }
+}
+body { padding-top: 46px; }
+#brajanek-overdue-wrap { overflow-x: auto; }
 #brajanek-overdue-box {
     width: 100%;
     border-collapse: collapse;
@@ -154,6 +159,7 @@
     <i class="fas fa-chart-line"></i>
     Twoje statystyki: zamknięte przez Ciebie w tym tygodniu: <strong>{$brajanek_stats.closed_this_week}</strong> · zaległe przypisane do Ciebie: <strong>{$brajanek_overdue.total}</strong>
 </div>
+<div id="brajanek-overdue-wrap">
 <table class="lmsbox" id="brajanek-overdue-box">
     <thead>
         <tr>
@@ -179,27 +185,28 @@
                     <span class="brajanek-overdue-badge">{$event.overdue_badge}</span>
                 </td>
                 <td class="brajanek-title">
-                    <a href="?m=eventinfo&id={$event.id}" title="Otwórz wydarzenie, opisz wykonanie i zamknij">&#9998; {$event.title}</a>
+                    <a href="?m=eventinfo&id={$event.id}" title="Otwórz wydarzenie, opisz wykonanie i zamknij">&#9998; {$event.title|escape:'html'}</a>
                     {if $event.feedback_missing}<span class="brajanek-nofeedback-badge" title="Brak opisu/notatki — przy zamknięciu dopisz informację zwrotną">brak informacji zwrotnej</span>{/if}
                 </td>
                 <td><span class="brajanek-type-badge">{$event.typename}</span></td>
                 <td>
                     {if $event.customerid}
-                        <a href="?m=customerinfo&id={$event.customerid}">{$event.customername}</a>
+                        <a href="?m=customerinfo&id={$event.customerid}">{$event.customername|escape:'html'}</a>
                     {else}
                         -
                     {/if}
                 </td>
                 <td class="brajanek-assigned">
                     {if $event.assignedstr}
-                        {$event.assignedstr}
+                        {$event.assignedstr|escape:'html'}
                     {else}
-                        {$event.username}
+                        {$event.username|escape:'html'}
                     {/if}
                 </td>
             </tr>
         {/foreach}
     </tbody>
 </table>
+</div>
 {/if}
 {/block}

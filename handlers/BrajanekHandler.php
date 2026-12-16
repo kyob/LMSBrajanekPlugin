@@ -87,11 +87,12 @@ class BrajanekHandler
             LEFT JOIN vusers ON (events.userid = vusers.id)
             LEFT JOIN customerview c ON (events.customerid = c.id)
             WHERE events.closed = 0
+                AND events.date < ?
                 AND (CASE WHEN events.enddate <> 0 THEN events.enddate ELSE events.date END) + events.endtime < ?
                 ' . $privacy_condition . '
             ORDER BY endtimestamp ASC
             LIMIT 100',
-            array($now)
+            array($now, $now)
         );
 
         if (!empty($events)) {
@@ -158,9 +159,10 @@ class BrajanekHandler
         $total = $db->GetOne(
             'SELECT COUNT(*) FROM events
             WHERE events.closed = 0
+                AND events.date < ?
                 AND (CASE WHEN events.enddate <> 0 THEN events.enddate ELSE events.date END) + events.endtime < ?
                 ' . $privacy_condition,
-            array($now)
+            array($now, $now)
         );
 
         $SMARTY->assign('brajanek_overdue', array(
