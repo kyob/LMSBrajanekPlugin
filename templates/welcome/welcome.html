@@ -3,17 +3,15 @@
 {literal}
 <style>
 #brajanek-fixed-banner {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 99999;
+    /* celowo NIE fixed — nie zasłania górnego paska LMS z wyszukiwarką; baner i tak jest pierwszym elementem na stronie startowej */
+    margin: 0 0 8px 0;
     background: #c40000;
     color: #ffffff;
     text-align: center;
     font-weight: bold;
     font-size: 16px;
     padding: 10px 15px;
+    border-radius: 3px;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
     animation: brajanek-blink 1s steps(2, start) infinite;
 }
@@ -23,7 +21,6 @@
 @media (prefers-reduced-motion: reduce) {
     #brajanek-fixed-banner { animation: none; }
 }
-body { padding-top: 46px; }
 #brajanek-overdue-wrap { overflow-x: auto; }
 #brajanek-overdue-box {
     width: 100%;
