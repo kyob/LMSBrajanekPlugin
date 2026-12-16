@@ -5,7 +5,7 @@ Projekt: LMSBrajanekPlugin — plugin LMS+ pokazujący na stronie startowej prze
 
 ### Komendy
 - Weryfikacja całości: `./scripts/check.sh`. Uruchamiaj przed każdym commitem. Hook `Stop` uruchamia ją sam.
-- Wdrożenie na SERWER_TESTOWY (SERWER_TESTOWY_LMS): ręcznie przez scp + sudo, tylko po zgodzie człowieka.
+- Wdrożenie na serwer testowy LMS: ręcznie przez scp + sudo, tylko po zgodzie człowieka.
 
 ### Bramki człowieka
 1. Plan: przed kodem przedstaw plan i kryteria akceptacji, czekaj na zgodę. 2. PR: człowiek przegląda i scala. Między bramkami pracuj sam, bez pytań.
@@ -21,5 +21,5 @@ Projekt: LMSBrajanekPlugin — plugin LMS+ pokazujący na stronie startowej prze
 - Gdy szablon workflow-kit czegoś nie obejmuje albo przeszkadza, załóż issue w `kyob/workflow-kit` (`gh issue create -R kyob/workflow-kit`). Nie poprawiaj bloku ręcznie.
 
 ### Zakazy
-- Produkcyjny LMS i hosty HOST_PRODUKCYJNY_LMS / HOST_LMS są zakazane dla agenta — tylko odczyt ręczny, zmiany tylko po zgodzie człowieka. Push na chronione gałęzie i scalanie PR zablokowane.
+- Produkcyjny LMS i jego hosty są zakazane dla agenta — tylko odczyt ręczny, zmiany tylko po zgodzie człowieka. Push na chronione gałęzie i scalanie PR zablokowane.
 <!-- workflow-kit:end -->
