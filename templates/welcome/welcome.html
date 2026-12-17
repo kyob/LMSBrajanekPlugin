@@ -166,6 +166,7 @@
 }
 </style>
 {/literal}
+<div id="brajanek-panel">
 <div id="brajanek-fixed-banner">
     <i class="fas fa-exclamation-triangle"></i>
     UWAGA! Masz <span class="brajanek-visible-count">{$brajanek_overdue.total}</span> przeterminowanych (niezamkniętych) wydarzeń w terminarzu<span id="brajanek-hidden-note"></span>. Zamknij je TERAZ!
@@ -232,6 +233,7 @@
     </tbody>
 </table>
 </div>
+</div>
 <div id="brajanek-hidden-bar"{if !$brajanek_overdue.total} style="display:none;"{/if}>
     Ukryte w tej przeglądarce: <strong><span id="brajanek-hidden-count">0</span></strong>
     · <a href="#" id="brajanek-show-hidden">pokaż ukryte</a>
@@ -258,6 +260,8 @@
         countEl.textContent = hidden.length;
         bar.style.display = hidden.length > 0 ? '' : 'none';
         var visible = totalRows - hidden.length;
+        var panel = document.getElementById('brajanek-panel');
+        if (panel) { panel.style.display = visible > 0 ? '' : 'none'; }
         var counts = document.querySelectorAll('.brajanek-visible-count');
         for (var i = 0; i < counts.length; i++) { counts[i].textContent = visible; }
         var note = document.getElementById('brajanek-hidden-note');
