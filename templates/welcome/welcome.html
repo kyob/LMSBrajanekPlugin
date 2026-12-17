@@ -168,7 +168,7 @@
 {/literal}
 <div id="brajanek-fixed-banner">
     <i class="fas fa-exclamation-triangle"></i>
-    UWAGA! Masz {$brajanek_overdue.total} przeterminowanych (niezamkniętych) wydarzeń w terminarzu. Zamknij je TERAZ!
+    UWAGA! Masz <span class="brajanek-visible-count">{$brajanek_overdue.total}</span> przeterminowanych (niezamkniętych) wydarzeń w terminarzu<span id="brajanek-hidden-note"></span>. Zamknij je TERAZ!
     <i class="fas fa-exclamation-triangle"></i>
 </div>
 <div id="brajanek-adnotation">
@@ -185,7 +185,7 @@
         <tr>
             <th class="text-center" colspan="6">
                 <i class="fas fa-exclamation-triangle"></i>
-                Przeterminowane wydarzenia w terminarzu — zamknij je w terminie! ({$brajanek_overdue.total})
+                Przeterminowane wydarzenia w terminarzu — zamknij je w terminie! (<span class="brajanek-visible-count">{$brajanek_overdue.total}</span>)
             </th>
         </tr>
         <tr>
@@ -252,13 +252,19 @@
     var hidden = loadHidden();
     var bar = document.getElementById('brajanek-hidden-bar');
     var countEl = document.getElementById('brajanek-hidden-count');
+    var allRows = document.querySelectorAll('.brajanek-overdue-row');
+    var totalRows = allRows.length;
     function refreshBar() {
         countEl.textContent = hidden.length;
         bar.style.display = hidden.length > 0 ? '' : 'none';
+        var visible = totalRows - hidden.length;
+        var counts = document.querySelectorAll('.brajanek-visible-count');
+        for (var i = 0; i < counts.length; i++) { counts[i].textContent = visible; }
+        var note = document.getElementById('brajanek-hidden-note');
+        if (note) { note.textContent = hidden.length > 0 ? ' (w tym ' + hidden.length + ' ukryte)' : ''; }
     }
     function eachRow(fn) {
-        var rows = document.querySelectorAll('.brajanek-overdue-row');
-        for (var i = 0; i < rows.length; i++) { fn(rows[i]); }
+        for (var i = 0; i < allRows.length; i++) { fn(allRows[i]); }
     }
     eachRow(function (row) {
         if (hidden.indexOf(String(row.getAttribute('data-event-id'))) >= 0) {
