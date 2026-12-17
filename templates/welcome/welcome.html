@@ -130,6 +130,29 @@
     color: #e6a800;
     margin-right: 5px;
 }
+#brajanek-overdue-box .brajanek-hide-btn {
+    background: #f0f0f0;
+    color: #555555;
+    border: 1px solid #cccccc;
+    border-radius: 3px;
+    padding: 3px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+#brajanek-overdue-box .brajanek-hide-btn:hover {
+    background: #e2e2e2;
+    color: #222222;
+}
+#brajanek-hidden-bar {
+    margin: 6px 0 0 0;
+    font-size: 12px;
+    color: #666666;
+}
+#brajanek-hidden-bar a {
+    color: #8f0000;
+    font-weight: bold;
+}
 #brajanek-overdue-box .brajanek-nofeedback-badge {
     display: inline-block;
     margin-left: 7px;
@@ -160,7 +183,7 @@
 <table class="lmsbox" id="brajanek-overdue-box">
     <thead>
         <tr>
-            <th class="text-center" colspan="5">
+            <th class="text-center" colspan="6">
                 <i class="fas fa-exclamation-triangle"></i>
                 Przeterminowane wydarzenia w terminarzu — zamknij je w terminie! ({$brajanek_overdue.total})
             </th>
@@ -171,11 +194,12 @@
             <th>Typ</th>
             <th>Klient</th>
             <th>Przypisani</th>
+            <th>Akcja</th>
         </tr>
     </thead>
     <tbody>
         {foreach from=$brajanek_overdue.events item=event}
-            <tr class="brajanek-overdue-row{if $event.escalated} brajanek-escalated{/if}">
+            <tr class="brajanek-overdue-row{if $event.escalated} brajanek-escalated{/if}" data-event-id="{$event.id}">
                 <td class="brajanek-date">
                     <span class="brajanek-date-val" title="koniec: {$event.ends|date_format:"%Y-%m-%d %H:%M"}">{$event.begints|date_format:"%Y-%m-%d %H:%M"}</span>
                     <br>
@@ -200,10 +224,71 @@
                         {$event.username|escape:'html'}
                     {/if}
                 </td>
+                <td>
+                    <button type="button" class="brajanek-hide-btn" data-event-id="{$event.id}" title="Ukryj tylko w Twojej przeglądarce (znane wydarzenie, czeka na zakończenie)">&#10005; Ukryj</button>
+                </td>
             </tr>
         {/foreach}
     </tbody>
 </table>
 </div>
+<div id="brajanek-hidden-bar"{if !$brajanek_overdue.total} style="display:none;"{/if}>
+    Ukryte w tej przeglądarce: <strong><span id="brajanek-hidden-count">0</span></strong>
+    · <a href="#" id="brajanek-show-hidden">pokaż ukryte</a>
+</div>
+{literal}
+<script>
+(function () {
+    var KEY = 'brajanek_hidden_events';
+    function loadHidden() {
+        try {
+            var v = JSON.parse(localStorage.getItem(KEY) || '[]');
+            return Array.isArray(v) ? v.map(String) : [];
+        } catch (e) { return []; }
+    }
+    function saveHidden(a) {
+        try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {}
+    }
+    var hidden = loadHidden();
+    var bar = document.getElementById('brajanek-hidden-bar');
+    var countEl = document.getElementById('brajanek-hidden-count');
+    function refreshBar() {
+        countEl.textContent = hidden.length;
+        bar.style.display = hidden.length > 0 ? '' : 'none';
+    }
+    function eachRow(fn) {
+        var rows = document.querySelectorAll('.brajanek-overdue-row');
+        for (var i = 0; i < rows.length; i++) { fn(rows[i]); }
+    }
+    eachRow(function (row) {
+        if (hidden.indexOf(String(row.getAttribute('data-event-id'))) >= 0) {
+            row.style.display = 'none';
+        }
+    });
+    refreshBar();
+    eachRow(function (row) {
+        var btn = row.querySelector('.brajanek-hide-btn');
+        if (!btn) { return; }
+        btn.addEventListener('click', function () {
+            var id = String(btn.getAttribute('data-event-id'));
+            if (hidden.indexOf(id) < 0) { hidden.push(id); }
+            saveHidden(hidden);
+            row.style.display = 'none';
+            refreshBar();
+        });
+    });
+    var showLink = document.getElementById('brajanek-show-hidden');
+    if (showLink) {
+        showLink.addEventListener('click', function (e) {
+            e.preventDefault();
+            hidden = [];
+            saveHidden(hidden);
+            eachRow(function (row) { row.style.display = ''; });
+            refreshBar();
+        });
+    }
+})();
+</script>
+{/literal}
 {/if}
 {/block}
