@@ -10,8 +10,6 @@ done < <(git ls-files -z '*.php')
 [ "$fail" -eq 0 ] || { echo "BŁĄD: php -l" >&2; exit 1; }
 echo "== testy PHP"
 php tests/HandlerTest.php
-echo "== testy JS"
-node tests/welcome.test.js
 if command -v shellcheck >/dev/null && [ -n "$(git ls-files '*.sh')" ]; then
   echo "== shellcheck"
   git ls-files -z '*.sh' | xargs -0 shellcheck

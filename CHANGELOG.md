@@ -2,16 +2,18 @@
 
 ## Nieopublikowane
 
+- Usunięty przycisk „Ukryj”. Wydarzenia ukryte wcześniej wracają na listę.
+- Strona startowa otwiera najstarsze wydarzenie zaległe ponad 3 dni, dopóki użytkownik nie obsłuży jednego danego dnia.
+- Przełożenie zaległego wydarzenia wymaga powodu i terminu do 30 dni naprzód.
+- Nowa tabela `brajanek_reschedules` z historią przełożeń.
 - Blokada zamykania bez notatki obejmuje przyciski „Zamknij” i „Zamknij wszystkie”. Wcześniej działała tylko w formularzu.
 - Informacją zwrotną jest tylko pole `note`. Formularz pokazuje powód blokady.
 - Edycja wydarzenia zamkniętego wcześniej nie wymaga notatki.
-- Nieaktualne ukryte wydarzenia nie zaniżają licznika i nie chowają panelu.
 - Licznik jest poprawny przy ponad 100 zaległościach.
 - Zaległość liczy się od północy po dniu zakończenia.
 - Wydarzenie prywatne widzi tylko jego autor.
 - Statystyka tygodnia liczy od poniedziałku.
-- Ukryte wydarzenia są osobne dla każdego użytkownika LMS.
-- Dodane testy PHP i JS.
+- Dodane testy PHP.
 
 ## v1.0.0 (2026-12-16)
 
