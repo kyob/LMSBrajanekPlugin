@@ -26,25 +26,93 @@ class BrajanekHandler
         return $hook_data;
     }
 
+    private function feedbackRequired()
+    {
+        return ConfigHelper::checkConfig('brajanek.require_feedback_on_close', true);
+    }
+
+    private function isBlank($text)
+    {
+        return trim((string) $text) === '';
+    }
+
     /**
      * Hook: eventedit_validation_before_submit
      *
-     * Wymusza informację zwrotną przy zamykaniu wydarzenia (checkbox „close”)
-     * bez modyfikacji core LMS. Wyłączenie: brajanek.require_feedback_on_close = false
+     * Wymusza informację zwrotną (pole „note”) przy zamykaniu wydarzenia przez formularz.
+     * Opis zadania nie wystarcza, bo powstaje przed wykonaniem pracy.
+     * Wyłączenie: brajanek.require_feedback_on_close = false
      */
     public function eventeditValidation(array $hook_data = array())
     {
-        if (!ConfigHelper::checkConfig('brajanek.require_feedback_on_close', true)) {
+        $event = isset($hook_data['event']) ? $hook_data['event'] : array();
+        if (empty($event['close']) || !$this->isBlank(isset($event['note']) ? $event['note'] : '') || !$this->feedbackRequired()) {
             return $hook_data;
         }
-        $event = isset($hook_data['event']) ? $hook_data['event'] : array();
-        if (!empty($event['close'])) {
-            $note = isset($event['note']) ? trim($event['note']) : '';
-            $description = isset($event['description']) ? trim($event['description']) : '';
-            if ($note === '' && $description === '') {
-                $hook_data['error']['note'] = 'Przy zamykaniu wydarzenia wymagana jest informacja zwrotna — uzupełnij opis lub notatkę (co zostało zrobione).';
+
+        // edycja wydarzenia zamkniętego wcześniej to nie zamykanie
+        $closed = LMSDB::getInstance()->GetOne(
+            'SELECT closed FROM events WHERE id = ?',
+            array(isset($event['id']) ? intval($event['id']) : 0)
+        );
+        if (!empty($closed)) {
+            return $hook_data;
+        }
+
+        $message = 'Nie zamknięto wydarzenia. Wpisz w polu „Notatka”, co zostało zrobione, i zapisz ponownie.';
+        // formularz LMS nie wyświetla błędu pola „note”, dlatego komunikat pokazuje szablon pluginu
+        $hook_data['error']['note'] = $message;
+        LMSSmarty::getInstance()->assign('brajanek_feedback_error', $message);
+
+        return $hook_data;
+    }
+
+    /**
+     * Hook: eventedit_on_load
+     *
+     * LMS obsługuje „eventedit&action=close” przed walidacją formularza.
+     * Gdy brakuje notatki, kierujemy użytkownika do formularza zamiast zamykać wydarzenie.
+     */
+    public function eventeditOnLoad($hook_data = null)
+    {
+        global $SESSION;
+
+        if (!empty($_GET['brajanek_feedback'])) {
+            $missing = intval($_GET['brajanek_feedback']);
+            LMSSmarty::getInstance()->assign(
+                'brajanek_feedback_error',
+                'Nie zamknięto wydarzenia. Wpisz w polu „Notatka”, co zostało zrobione, i zapisz.'
+                . ($missing > 1 ? ' Liczba wydarzeń bez notatki w tym zgłoszeniu: ' . $missing . '.' : '')
+            );
+        }
+
+        if (!isset($_GET['action']) || $_GET['action'] !== 'close' || !$this->feedbackRequired()) {
+            return $hook_data;
+        }
+
+        // ta sama kolejność co w module eventedit: ticketid przed id
+        if (!empty($_GET['ticketid'])) {
+            $column = 'ticketid';
+        } elseif (!empty($_GET['id'])) {
+            $column = 'id';
+        } else {
+            return $hook_data;
+        }
+        $events = LMSDB::getInstance()->GetAll(
+            'SELECT id, note FROM events WHERE closed = 0 AND ' . $column . ' = ? ORDER BY id',
+            array(intval($_GET[$column]))
+        );
+
+        $missing = array();
+        foreach ($events ?: array() as $event) {
+            if ($this->isBlank($event['note'])) {
+                $missing[] = intval($event['id']);
             }
         }
+        if (!empty($missing)) {
+            $SESSION->redirect('?m=eventedit&id=' . $missing[0] . '&brajanek_feedback=' . count($missing));
+        }
+
         return $hook_data;
     }
 
@@ -61,12 +129,18 @@ class BrajanekHandler
 
         $userid = Auth::GetCurrentUser();
 
-        $now = time();
+        // dzień zaległości zaczyna się o północy, jak we wskaźniku zaległych wydarzeń w LMS
+        $today = strtotime('today');
+        $week_start = strtotime('monday this week');
         $escalation_days = intval(ConfigHelper::getConfig('brajanek.escalation_days', 7));
 
-        // tylko wydarzenia przypisane do zalogowanego użytkownika (jak wskaźnik overdue w core LMS)
-        // przeterminowane = czas zakończenia wydarzenia minął, a wydarzenie nie jest zamknięte
-        $privacy_condition = ' AND EXISTS (SELECT 1 FROM eventassignments ea WHERE ea.eventid = events.id AND ea.userid = ' . intval($userid) . ')';
+        // tylko wydarzenia przypisane do zalogowanego użytkownika, prywatne tylko dla autora
+        // zaległe = dzień zakończenia minął, a wydarzenie nie jest zamknięte
+        $overdue_condition = 'events.closed = 0
+                AND events.date < ?
+                AND (CASE WHEN events.enddate <> 0 THEN events.enddate ELSE events.date END) < ?
+                AND (events.private = 0 OR events.userid = ' . intval($userid) . ')
+                AND EXISTS (SELECT 1 FROM eventassignments ea WHERE ea.eventid = events.id AND ea.userid = ' . intval($userid) . ')';
 
         $events = $db->GetAll(
             'SELECT events.id,
@@ -86,13 +160,10 @@ class BrajanekHandler
             FROM events
             LEFT JOIN vusers ON (events.userid = vusers.id)
             LEFT JOIN customerview c ON (events.customerid = c.id)
-            WHERE events.closed = 0
-                AND events.date < ?
-                AND (CASE WHEN events.enddate <> 0 THEN events.enddate ELSE events.date END) + events.endtime < ?
-                ' . $privacy_condition . '
+            WHERE ' . $overdue_condition . '
             ORDER BY endtimestamp ASC
             LIMIT 100',
-            array($now, $now)
+            array($today, $today)
         );
 
         if (!empty($events)) {
@@ -104,7 +175,7 @@ class BrajanekHandler
                 WHERE ea.eventid IN (' . implode(',', $ids) . ')'
             );
             $by_event = array();
-            foreach ($assignments as $a) {
+            foreach ($assignments ?: array() as $a) {
                 $by_event[$a['eventid']][] = $a['name'];
             }
             $event_types = array(
@@ -127,12 +198,13 @@ class BrajanekHandler
                 $event['assignedstr'] = implode(', ', $event['assigned']);
                 $event['begints'] = $event['date'] + $event['begintime'];
                 $event['ends'] = $event['endtimestamp'];
-                $event['overdue_days'] = max(1, (int) floor(($now - $event['endtimestamp']) / 86400));
+                // round, bo doba przy zmianie czasu ma 23 lub 25 godzin
+                $event['overdue_days'] = (int) round(($today - ($event['enddate'] ?: $event['date'])) / 86400);
                 $d = $event['overdue_days'];
                 $event['overdue_label'] = $d == 1 ? 'zaległy 1 dzień' : "zaległe $d dni";
                 $event['escalated'] = $d >= $escalation_days;
                 $event['overdue_badge'] = $event['escalated'] ? 'BARDZO ZALEGŁE — ' . $event['overdue_label'] : $event['overdue_label'];
-                $event['feedback_missing'] = trim($event['note']) === '' && trim($event['description']) === '';
+                $event['feedback_missing'] = $this->isBlank($event['note']);
                 $event['typename'] = isset($event_types[$event['type']]) ? $event_types[$event['type']] : '#' . $event['type'];
             }
             unset($event);
@@ -145,31 +217,28 @@ class BrajanekHandler
             });
         }
 
-        // statystyki dla zalogowanego użytkownika: zamknięte w tym tygodniu
+        // statystyki dla zalogowanego użytkownika: zamknięte od poniedziałku
         $closed_this_week = $db->GetOne(
             'SELECT COUNT(*) FROM events WHERE closed = 1 AND closeduserid = ? AND closeddate >= ?',
-            array($userid, $now - 7 * 86400)
+            array($userid, $week_start)
         );
 
         $SMARTY->assign('brajanek_stats', array(
             'closed_this_week' => intval($closed_this_week),
-            'week_start' => $now - 7 * 86400,
+            'week_start' => $week_start,
         ));
 
         $total = $db->GetOne(
             'SELECT COUNT(*) FROM events
-            WHERE events.closed = 0
-                AND events.date < ?
-                AND (CASE WHEN events.enddate <> 0 THEN events.enddate ELSE events.date END) + events.endtime < ?
-                ' . $privacy_condition,
-            array($now, $now)
+            WHERE ' . $overdue_condition,
+            array($today, $today)
         );
 
         $SMARTY->assign('brajanek_overdue', array(
             'count' => is_array($events) ? count($events) : 0,
             'total' => intval($total),
             'events' => $events,
-            'now' => $now,
+            'userid' => intval($userid),
         ));
 
         return $hook_data;

@@ -32,7 +32,7 @@ class LMSBrajanekPlugin extends LMSPlugin
 {
 
     const PLUGIN_NAME = 'LMSBrajanekPlugin';
-    const PLUGIN_DESCRIPTION = 'Natrętne powiadomienie o przeterminowanych, niezamkniętych wydarzeniach z terminarza na stronie startowej, z możliwością szybkiego zamknięcia.';
+    const PLUGIN_DESCRIPTION = 'Natrętne powiadomienie o przeterminowanych, niezamkniętych wydarzeniach z terminarza na stronie startowej, z wymuszaniem informacji zwrotnej przy zamykaniu.';
     const PLUGIN_AUTHOR = 'kyob';
     const PLUGIN_DIRECTORY_NAME = 'LMSBrajanekPlugin';
 
@@ -46,6 +46,10 @@ class LMSBrajanekPlugin extends LMSPlugin
             'welcome_before_module_display' => array(
                 'class' => 'BrajanekHandler',
                 'method' => 'welcomeBrajanek',
+            ),
+            'eventedit_on_load' => array(
+                'class' => 'BrajanekHandler',
+                'method' => 'eventeditOnLoad',
             ),
             'eventedit_validation_before_submit' => array(
                 'class' => 'BrajanekHandler',

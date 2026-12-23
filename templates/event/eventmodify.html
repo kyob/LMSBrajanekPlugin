@@ -1,0 +1,22 @@
+{block name="module_content" prepend}
+{if !empty($brajanek_feedback_error)}
+<div id="brajanek-feedback-error" role="alert" style="margin: 0 0 10px 0; padding: 10px 15px; background: #c40000; color: #ffffff; font-weight: bold; border-radius: 3px;">
+    <i class="fas fa-exclamation-triangle"></i>
+    {$brajanek_feedback_error|escape:'html'}
+</div>
+{literal}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var note = document.querySelector('textarea[name="event[note]"]');
+    var close = document.querySelector('input[type="checkbox"][name="event[close]"]');
+    // użytkownik chciał zamknąć wydarzenie, więc po wpisaniu notatki wystarczy zapisać
+    if (close) { close.checked = true; }
+    if (note) {
+        note.style.outline = '2px solid #c40000';
+        note.focus();
+    }
+});
+</script>
+{/literal}
+{/if}
+{/block}

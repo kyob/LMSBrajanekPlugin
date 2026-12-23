@@ -166,7 +166,7 @@
 }
 </style>
 {/literal}
-<div id="brajanek-panel">
+<div id="brajanek-panel" data-user-id="{$brajanek_overdue.userid}" data-total="{$brajanek_overdue.total}">
 <div id="brajanek-fixed-banner">
     <i class="fas fa-exclamation-triangle"></i>
     UWAGA! Masz <span class="brajanek-visible-count">{$brajanek_overdue.total}</span> przeterminowanych (niezamkniętych) wydarzeń w terminarzu<span id="brajanek-hidden-note"></span>. Zamknij je TERAZ!
@@ -174,7 +174,7 @@
 </div>
 <div id="brajanek-adnotation">
     <i class="fas fa-comment-dots"></i>
-    Adnotacja: zamykane zgłoszenie musi zawierać informację zwrotną — przed zamknięciem opisz w wydarzeniu, co zostało zrobione (wiersze z plakietką „brak informacji zwrotnej” nie mają jeszcze opisu).
+    Adnotacja: zamykane zgłoszenie musi zawierać informację zwrotną — przed zamknięciem wpisz w polu „Notatka”, co zostało zrobione (wiersze z plakietką „brak informacji zwrotnej” nie mają jeszcze notatki).
 </div>
 <div id="brajanek-stats">
     <i class="fas fa-chart-line"></i>
@@ -187,6 +187,7 @@
             <th class="text-center" colspan="6">
                 <i class="fas fa-exclamation-triangle"></i>
                 Przeterminowane wydarzenia w terminarzu — zamknij je w terminie! (<span class="brajanek-visible-count">{$brajanek_overdue.total}</span>)
+                {if $brajanek_overdue.total > $brajanek_overdue.count}<br><small>Lista pokazuje {$brajanek_overdue.count} najstarszych.</small>{/if}
             </th>
         </tr>
         <tr>
@@ -208,7 +209,7 @@
                 </td>
                 <td class="brajanek-title">
                     <a href="?m=eventinfo&id={$event.id}" title="Otwórz wydarzenie, opisz wykonanie i zamknij">&#9998; {$event.title|escape:'html'}</a>
-                    {if $event.feedback_missing}<span class="brajanek-nofeedback-badge" title="Brak opisu/notatki — przy zamknięciu dopisz informację zwrotną">brak informacji zwrotnej</span>{/if}
+                    {if $event.feedback_missing}<span class="brajanek-nofeedback-badge" title="Brak notatki — przy zamknięciu wpisz, co zostało zrobione">brak informacji zwrotnej</span>{/if}
                 </td>
                 <td><span class="brajanek-type-badge">{$event.typename}</span></td>
                 <td>
@@ -234,38 +235,50 @@
 </table>
 </div>
 </div>
-<div id="brajanek-hidden-bar"{if !$brajanek_overdue.total} style="display:none;"{/if}>
+<div id="brajanek-hidden-bar" style="display:none;">
     Ukryte w tej przeglądarce: <strong><span id="brajanek-hidden-count">0</span></strong>
     · <a href="#" id="brajanek-show-hidden">pokaż ukryte</a>
 </div>
 {literal}
 <script>
 (function () {
-    var KEY = 'brajanek_hidden_events';
+    var panel = document.getElementById('brajanek-panel');
+    var OLD_KEY = 'brajanek_hidden_events';
+    var KEY = OLD_KEY + '_' + panel.getAttribute('data-user-id');
+    var total = parseInt(panel.getAttribute('data-total'), 10);
     function loadHidden() {
         try {
-            var v = JSON.parse(localStorage.getItem(KEY) || '[]');
+            var v = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || '[]');
             return Array.isArray(v) ? v.map(String) : [];
         } catch (e) { return []; }
     }
     function saveHidden(a) {
-        try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {}
+        try {
+            localStorage.setItem(KEY, JSON.stringify(a));
+            localStorage.removeItem(OLD_KEY);
+        } catch (e) {}
     }
     var hidden = loadHidden();
     var bar = document.getElementById('brajanek-hidden-bar');
     var countEl = document.getElementById('brajanek-hidden-count');
     var allRows = document.querySelectorAll('.brajanek-overdue-row');
-    var totalRows = allRows.length;
+    var rowIds = [];
+    eachRow(function (row) { rowIds.push(String(row.getAttribute('data-event-id'))); });
+    if (total <= rowIds.length) {
+        // lista jest pełna, więc ID spoza niej to wydarzenia już zamknięte lub przełożone
+        hidden = hidden.filter(function (id) { return rowIds.indexOf(id) >= 0; });
+    }
+    saveHidden(hidden);
     function refreshBar() {
-        countEl.textContent = hidden.length;
-        bar.style.display = hidden.length > 0 ? '' : 'none';
-        var visible = totalRows - hidden.length;
-        var panel = document.getElementById('brajanek-panel');
-        if (panel) { panel.style.display = visible > 0 ? '' : 'none'; }
+        var hiddenRows = rowIds.filter(function (id) { return hidden.indexOf(id) >= 0; }).length;
+        var visible = total - hiddenRows;
+        countEl.textContent = hiddenRows;
+        bar.style.display = hiddenRows > 0 ? '' : 'none';
+        panel.style.display = visible > 0 ? '' : 'none';
         var counts = document.querySelectorAll('.brajanek-visible-count');
         for (var i = 0; i < counts.length; i++) { counts[i].textContent = visible; }
         var note = document.getElementById('brajanek-hidden-note');
-        if (note) { note.textContent = hidden.length > 0 ? ' (w tym ' + hidden.length + ' ukryte)' : ''; }
+        if (note) { note.textContent = hiddenRows > 0 ? ' (dodatkowo ukryte: ' + hiddenRows + ')' : ''; }
     }
     function eachRow(fn) {
         for (var i = 0; i < allRows.length; i++) { fn(allRows[i]); }
