@@ -19,4 +19,34 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 {/literal}
 {/if}
+{if !empty($brajanek_reschedule_error)}
+<div id="brajanek-reschedule-error" role="alert" style="margin: 0 0 10px 0; padding: 10px 15px; background: #c40000; color: #ffffff; font-weight: bold; border-radius: 3px;">
+    <i class="fas fa-exclamation-triangle"></i>
+    {$brajanek_reschedule_error|escape:'html'}
+</div>
+{elseif !empty($brajanek_reschedule.forced) && empty($brajanek_feedback_error)}
+<div id="brajanek-force-info" role="alert" style="margin: 0 0 10px 0; padding: 10px 15px; background: #c40000; color: #ffffff; font-weight: bold; border-radius: 3px;">
+    <i class="fas fa-exclamation-triangle"></i>
+    To Twoje najstarsze zaległe wydarzenie (dni po terminie: {$brajanek_reschedule.days}). Zamknij je z notatką{if $brajanek_reschedule.required} albo ustaw nowy termin, najdalej za {$brajanek_reschedule.max_days} dni, i podaj powód{else} albo ustaw nowy termin{/if}.
+</div>
+{/if}
+{/block}
+{block name="eventmodify_left_panel" prepend}
+{if !empty($brajanek_reschedule.forced)}
+<input type="hidden" name="event[brajanek_force]" value="1">
+{/if}
+{if !empty($brajanek_reschedule.overdue) && $brajanek_reschedule.required}
+{box_row icon="fas fa-calendar-alt" label="Powód przełożenia:" icon_class="fa-fw"}
+<textarea name="event[brajanek_reason]" cols="50" rows="2" placeholder="Wymagany, gdy zmieniasz termin zaległego wydarzenia">{if isset($event.brajanek_reason)}{$event.brajanek_reason|escape:'html'}{/if}</textarea>
+{/box_row}
+{/if}
+{if !empty($brajanek_reschedule.history)}
+{box_row icon="fas fa-history" label="Historia przełożeń:" icon_class="fa-fw"}
+<div>
+{foreach from=$brajanek_reschedule.history item=entry}
+<div>{$entry.cdate|date_format:"%Y-%m-%d %H:%M"}, {$entry.username|escape:'html'}: {$entry.old_end|date_format:"%Y-%m-%d"} &rarr; {$entry.new_end|date_format:"%Y-%m-%d"}. {$entry.reason|escape:'html'}</div>
+{/foreach}
+</div>
+{/box_row}
+{/if}
 {/block}

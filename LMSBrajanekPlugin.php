@@ -32,7 +32,8 @@ class LMSBrajanekPlugin extends LMSPlugin
 {
 
     const PLUGIN_NAME = 'LMSBrajanekPlugin';
-    const PLUGIN_DESCRIPTION = 'Natrętne powiadomienie o przeterminowanych, niezamkniętych wydarzeniach z terminarza na stronie startowej, z wymuszaniem informacji zwrotnej przy zamykaniu.';
+    const PLUGIN_DESCRIPTION = 'Natrętne powiadomienie o przeterminowanych, niezamkniętych wydarzeniach z terminarza na stronie startowej, z wymuszaniem informacji zwrotnej przy zamykaniu i powodu przy przełożeniu.';
+    const PLUGIN_DB_VERSION = '2026122300';
     const PLUGIN_AUTHOR = 'kyob';
     const PLUGIN_DIRECTORY_NAME = 'LMSBrajanekPlugin';
 
@@ -42,6 +43,10 @@ class LMSBrajanekPlugin extends LMSPlugin
             'smarty_initialized' => array(
                 'class' => 'BrajanekHandler',
                 'method' => 'smartyInit',
+            ),
+            'welcome_on_load' => array(
+                'class' => 'BrajanekHandler',
+                'method' => 'welcomeOnLoad',
             ),
             'welcome_before_module_display' => array(
                 'class' => 'BrajanekHandler',
@@ -54,6 +59,18 @@ class LMSBrajanekPlugin extends LMSPlugin
             'eventedit_validation_before_submit' => array(
                 'class' => 'BrajanekHandler',
                 'method' => 'eventeditValidation',
+            ),
+            'eventedit_after_submit' => array(
+                'class' => 'BrajanekHandler',
+                'method' => 'eventeditAfterSubmit',
+            ),
+            'eventlist_on_load' => array(
+                'class' => 'BrajanekHandler',
+                'method' => 'eventMoveOnLoad',
+            ),
+            'eventschedule_on_load' => array(
+                'class' => 'BrajanekHandler',
+                'method' => 'eventMoveOnLoad',
             ),
         );
     }

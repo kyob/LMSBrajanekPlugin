@@ -1,0 +1,11 @@
+{literal}
+<script>
+// serwer odrzuca przeciągnięcie zaległego wydarzenia, a LMS nie pokazuje tego błędu
+$(document).ajaxError(function (e, xhr, settings) {
+    if (xhr.status === 409 && settings.url.indexOf('action=eventmove') >= 0) {
+        alert(xhr.responseText);
+        location.reload();
+    }
+});
+</script>
+{/literal}
