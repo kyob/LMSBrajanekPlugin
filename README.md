@@ -40,3 +40,5 @@ phpui.plugins = LMSBrajanekPlugin
 ```
 
 Plugin nie tworzy tabel i nic nie zapisuje do bazy. Wersja rozwojowa z grudnia 2026 tworzyła tabelę `brajanek_reschedules`. Plugin już jej nie używa i jej nie usuwa.
+
+Po wgraniu lub aktualizacji pluginu usuń skompilowane szablony LMS (`templates_c/*.php`). Bez tego pasek na dole stron się nie pojawi, bo LMS nie wykrywa nowego szablonu `footer.html`.
