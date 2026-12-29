@@ -252,6 +252,20 @@ class BrajanekHandler
     }
 
     /**
+     * Hook: eventedit_after_submit
+     *
+     * LMS wraca po zapisie na ostatnio otwartą stronę ($backurl). Gdy jest nią formularz edycji,
+     * użytkownik zobaczyłby ponownie to samo wydarzenie albo pusty formularz.
+     */
+    public function eventeditAfterSubmit($hook_data = null)
+    {
+        if (isset($GLOBALS['backurl']) && preg_match('/^\?([^#]*&)?m=eventedit(&|#|$)/', $GLOBALS['backurl'])) {
+            $GLOBALS['backurl'] = '?m=welcome';
+        }
+        return $hook_data;
+    }
+
+    /**
      * Hook: eventedit_on_load
      *
      * LMS obsługuje „eventedit&action=close” przed walidacją formularza.
@@ -260,6 +274,11 @@ class BrajanekHandler
     public function eventeditOnLoad($hook_data = null)
     {
         global $SESSION;
+
+        // odświeżenie lub „Anuluj” po odrzuconym zapisie prowadzi do formularza bez wydarzenia
+        if (empty($_GET['id']) && empty($_GET['ticketid']) && empty($_POST['event'])) {
+            $SESSION->redirect('?m=welcome');
+        }
 
         if (!empty($_GET['brajanek_feedback'])) {
             $missing = intval($_GET['brajanek_feedback']);

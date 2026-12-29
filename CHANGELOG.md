@@ -2,6 +2,7 @@
 
 ## Nieopublikowane
 
+- Po zapisie wydarzenia LMS nie wraca do pustego formularza edycji.
 - Dzienna norma dla `brajanek.persistent_users`: LMS jest zablokowany do zamknięcia `brajanek.daily_close_quota` zaległych wydarzeń (domyślnie 5).
 - Nowa opcja `brajanek.persistent_users`: stały pasek o zaległych na każdej stronie LMS dla wybranych użytkowników. Krawędź nad paskiem rośnie z liczbą zaległych.
 - Usunięty przycisk „Ukryj”. Wydarzenia ukryte wcześniej wracają na listę.
