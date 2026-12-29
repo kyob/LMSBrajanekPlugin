@@ -15,9 +15,6 @@
 
 class BrajanekHandler
 {
-    /** Przełożenie zatwierdzone przez walidację, które czeka na zapis wydarzenia */
-    private static $pending_reschedule = null;
-
     public function smartyInit(Smarty $hook_data)
     {
         $template_dirs = $hook_data->getTemplateDir();
@@ -39,16 +36,6 @@ class BrajanekHandler
         return trim((string) $text) === '';
     }
 
-    private function reasonRequired()
-    {
-        return ConfigHelper::checkConfig('brajanek.require_reschedule_reason', true);
-    }
-
-    private function maxRescheduleDays()
-    {
-        return intval(ConfigHelper::getConfig('brajanek.max_reschedule_days', 30));
-    }
-
     /**
      * Zaległe wydarzenia użytkownika. Parametry zapytania: dzisiejsza północ, granica dnia zakończenia.
      * Prywatne widzi tylko autor.
@@ -63,205 +50,13 @@ class BrajanekHandler
     }
 
     /**
-     * Zwraca dzień zakończenia zaległego wydarzenia albo null, gdy wydarzenie nie jest zaległe.
-     */
-    private function overdueEnd($eventid)
-    {
-        $event = LMSDB::getInstance()->GetRow(
-            'SELECT closed, date, enddate FROM events WHERE id = ?',
-            array(intval($eventid))
-        );
-        if (empty($event) || !empty($event['closed'])) {
-            return null;
-        }
-        $end = intval($event['enddate'] ?: $event['date']);
-        return $end < strtotime('today') ? $end : null;
-    }
-
-    /**
-     * Hook: welcome_on_load
-     *
-     * Otwiera najstarsze wydarzenie, które jest zaległe dłużej niż brajanek.force_after_days dni.
-     * Wystarczy obsłużyć (zamknąć albo przełożyć) jedno zaległe wydarzenie dziennie.
-     * Wyłączenie: brajanek.force_oldest = false
-     */
-    public function welcomeOnLoad($hook_data = null)
-    {
-        global $SESSION, $LMS;
-
-        $userid = intval(Auth::GetCurrentUser());
-        if (!$userid || !empty($_GET['api']) || !ConfigHelper::checkConfig('brajanek.force_oldest', true)) {
-            return $hook_data;
-        }
-        // bez prawa do edycji użytkownik utknąłby na komunikacie o braku dostępu
-        if (!AccessRights::getInstance()->checkRights('eventedit', $LMS->GetUserRights($userid) ?: array())) {
-            return $hook_data;
-        }
-
-        $db = LMSDB::getInstance();
-        $today = strtotime('today');
-        $handled = $db->GetOne(
-            'SELECT COUNT(*) FROM events
-            WHERE closed = 1 AND closeduserid = ? AND closeddate >= ?
-                AND (CASE WHEN enddate <> 0 THEN enddate ELSE date END) < ?',
-            array($userid, $today, $today)
-        ) ?: $db->GetOne(
-            'SELECT COUNT(*) FROM brajanek_reschedules WHERE userid = ? AND cdate >= ?',
-            array($userid, $today)
-        );
-        if (!empty($handled)) {
-            return $hook_data;
-        }
-
-        $days = intval(ConfigHelper::getConfig('brajanek.force_after_days', 3));
-        $oldest = $db->GetOne(
-            'SELECT events.id FROM events
-            WHERE ' . $this->overdueCondition($userid) . '
-            ORDER BY (CASE WHEN events.enddate <> 0 THEN events.enddate ELSE events.date END), events.id
-            LIMIT 1',
-            array($today, strtotime('-' . $days . ' days', $today))
-        );
-        if (!empty($oldest)) {
-            $SESSION->redirect('?m=eventedit&id=' . intval($oldest) . '&brajanek_force=1');
-        }
-
-        return $hook_data;
-    }
-
-    /**
-     * Hook: eventlist_on_load, eventschedule_on_load
-     *
-     * Przeciąganie na liście i harmonogramie nie pozwala podać powodu,
-     * dlatego zaległe wydarzenie można przełożyć tylko w formularzu.
-     */
-    public function eventMoveOnLoad($hook_data = null)
-    {
-        if (isset($_GET['action'], $_GET['id']) && $_GET['action'] === 'eventmove'
-            && $this->reasonRequired() && $this->overdueEnd($_GET['id']) !== null) {
-            $this->reject('Zaległe wydarzenie można przełożyć tylko w formularzu edycji, z podaniem powodu.');
-        }
-        return $hook_data;
-    }
-
-    protected function reject($message)
-    {
-        global $SESSION;
-
-        $SESSION->close();
-        http_response_code(409);
-        header('Content-Type: text/plain; charset=UTF-8');
-        die($message);
-    }
-
-    /**
-     * Przełożenie zaległego wydarzenia wymaga powodu i terminu z dozwolonego zakresu.
-     */
-    private function validateReschedule(array $hook_data)
-    {
-        self::$pending_reschedule = null;
-        $event = isset($hook_data['event']) ? $hook_data['event'] : array();
-        if (!empty($event['close']) || empty($event['id'])) {
-            return $hook_data;
-        }
-
-        $old_end = $this->overdueEnd($event['id']);
-        // pusty koniec oznacza dzień początku, jak w module eventedit
-        $new_end = date_to_timestamp(substr(!empty($event['end']) ? $event['end'] : (isset($event['begin']) ? $event['begin'] : ''), 0, 10));
-        // błędny format daty zgłasza LMS
-        if ($old_end === null || empty($new_end) || $new_end == $old_end) {
-            return $hook_data;
-        }
-
-        $today = strtotime('today');
-        $max_days = $this->maxRescheduleDays();
-        $required = $this->reasonRequired();
-        $reason = isset($event['brajanek_reason']) ? trim((string) $event['brajanek_reason']) : '';
-        if ($required && ($new_end < $today || $new_end > strtotime('+' . $max_days . ' days', $today))) {
-            $message = 'Nie przełożono wydarzenia. Nowy termin musi być od dziś do ' . $max_days . ' dni naprzód.';
-        } elseif ($required && $reason === '') {
-            $message = 'Nie przełożono wydarzenia. Wpisz powód w polu „Powód przełożenia”.';
-        } else {
-            self::$pending_reschedule = array(
-                'eventid' => intval($event['id']),
-                'old_end' => $old_end,
-                'new_end' => $new_end,
-                'reason' => $reason,
-            );
-            return $hook_data;
-        }
-
-        $hook_data['error']['end'] = $message;
-        LMSSmarty::getInstance()->assign('brajanek_reschedule_error', $message);
-
-        return $hook_data;
-    }
-
-    /**
-     * Hook: eventedit_after_submit
-     *
-     * Zapisuje historię przełożenia. Po wymuszonej obsłudze wraca na stronę startową.
-     */
-    public function eventeditAfterSubmit(array $hook_data = array())
-    {
-        $event = isset($hook_data['event']) ? $hook_data['event'] : array();
-        $pending = self::$pending_reschedule;
-        self::$pending_reschedule = null;
-
-        if ($pending !== null && isset($event['id']) && intval($event['id']) === $pending['eventid']) {
-            LMSDB::getInstance()->Execute(
-                'INSERT INTO brajanek_reschedules (eventid, userid, cdate, old_end, new_end, reason)
-                VALUES (?, ?, ?, ?, ?, ?)',
-                array($pending['eventid'], Auth::GetCurrentUser(), time(), $pending['old_end'], $pending['new_end'], $pending['reason'])
-            );
-        }
-
-        if (!empty($event['brajanek_force'])) {
-            // moduł eventedit przekierowuje na $backurl; bez zmiany wróciłby do tego samego formularza
-            $GLOBALS['backurl'] = '?m=welcome';
-        }
-
-        return $hook_data;
-    }
-
-    /**
-     * Dane pola „Powód przełożenia” i historii w formularzu wydarzenia.
-     */
-    private function assignReschedule($eventid)
-    {
-        $end = $this->overdueEnd($eventid);
-        $history = LMSDB::getInstance()->GetAll(
-            'SELECT r.cdate, r.old_end, r.new_end, r.reason, vusers.name AS username
-            FROM brajanek_reschedules r
-            LEFT JOIN vusers ON vusers.id = r.userid
-            WHERE r.eventid = ?
-            ORDER BY r.cdate DESC, r.id DESC',
-            array(intval($eventid))
-        );
-        LMSSmarty::getInstance()->assign('brajanek_reschedule', array(
-            'overdue' => $end !== null,
-            'forced' => $end !== null && (!empty($_GET['brajanek_force']) || !empty($_POST['event']['brajanek_force'])),
-            // round, bo doba przy zmianie czasu ma 23 lub 25 godzin
-            'days' => $end !== null ? (int) round((strtotime('today') - $end) / 86400) : 0,
-            'required' => $this->reasonRequired(),
-            'max_days' => $this->maxRescheduleDays(),
-            'history' => $history ?: array(),
-        ));
-    }
-
-    /**
      * Hook: eventedit_validation_before_submit
-     */
-    public function eventeditValidation(array $hook_data = array())
-    {
-        return $this->validateReschedule($this->validateFeedback($hook_data));
-    }
-
-    /**
+     *
      * Wymusza informację zwrotną (pole „note”) przy zamykaniu wydarzenia przez formularz.
      * Opis zadania nie wystarcza, bo powstaje przed wykonaniem pracy.
      * Wyłączenie: brajanek.require_feedback_on_close = false
      */
-    private function validateFeedback(array $hook_data)
+    public function eventeditValidation(array $hook_data = array())
     {
         $event = isset($hook_data['event']) ? $hook_data['event'] : array();
         if (empty($event['close']) || !$this->isBlank(isset($event['note']) ? $event['note'] : '') || !$this->feedbackRequired()) {
@@ -302,14 +97,6 @@ class BrajanekHandler
                 'Nie zamknięto wydarzenia. Wpisz w polu „Notatka”, co zostało zrobione, i zapisz.'
                 . ($missing > 1 ? ' Liczba wydarzeń bez notatki w tym zgłoszeniu: ' . $missing . '.' : '')
             );
-        }
-
-        if (empty($_GET['action'])) {
-            // przy zapisie identyfikator jest tylko w formularzu
-            $eventid = !empty($_GET['id']) ? $_GET['id'] : (isset($_POST['event']['id']) ? $_POST['event']['id'] : 0);
-            if (intval($eventid)) {
-                $this->assignReschedule($eventid);
-            }
         }
 
         if (!isset($_GET['action']) || $_GET['action'] !== 'close' || !$this->feedbackRequired()) {
@@ -454,11 +241,6 @@ class BrajanekHandler
             WHERE ' . $overdue_condition,
             array($today, $today)
         );
-
-        $SMARTY->assign('brajanek_reschedule', array(
-            'required' => $this->reasonRequired(),
-            'max_days' => $this->maxRescheduleDays(),
-        ));
 
         $SMARTY->assign('brajanek_overdue', array(
             'count' => is_array($events) ? count($events) : 0,
