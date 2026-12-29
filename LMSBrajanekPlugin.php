@@ -55,6 +55,10 @@ class LMSBrajanekPlugin extends LMSPlugin
                 'class' => 'BrajanekHandler',
                 'method' => 'eventeditOnLoad',
             ),
+            'eventedit_after_submit' => array(
+                'class' => 'BrajanekHandler',
+                'method' => 'eventeditAfterSubmit',
+            ),
             'eventedit_validation_before_submit' => array(
                 'class' => 'BrajanekHandler',
                 'method' => 'eventeditValidation',

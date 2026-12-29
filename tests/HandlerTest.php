@@ -382,6 +382,26 @@ check('wypisanie: niezaległe przechodzi', null, quickClose(array('action' => 'u
 quotaSetUp(array('own_overdue' => 1), null, '8');
 check('wypisanie: spoza listy przechodzi', null, quickClose(array('action' => 'unassign', 'id' => '3')));
 
+// --- powrót po zapisie
+function backurlAfterSave($backurl)
+{
+    setUpFakes();
+    $GLOBALS['backurl'] = $backurl;
+    (new BrajanekHandler)->eventeditAfterSubmit(array('event' => array('id' => 9)));
+    return $GLOBALS['backurl'];
+}
+foreach (array('?m=eventedit', '?m=eventedit&id=9', '?id=9&m=eventedit#9') as $url) {
+    check("powrót: $url na stronę startową", '?m=welcome', backurlAfterSave($url));
+}
+foreach (array('?m=eventlist', '?m=eventinfo&id=9', '?m=eventlist&x=m=eventedit') as $url) {
+    check("powrót: $url bez zmian", $url, backurlAfterSave($url));
+}
+setUpFakes();
+check('powrót: edycja bez wydarzenia na stronę startową', '?m=welcome', quickClose(array('m' => 'eventedit')));
+check('powrót: edycja wydarzenia działa', null, quickClose(array('m' => 'eventedit', 'id' => '9')));
+$_POST = array('event' => array('id' => '9'));
+check('powrót: zapis formularza działa', null, quickClose(array('m' => 'eventedit')));
+
 // --- szablon
 $panel = file_get_contents(__DIR__ . '/../templates/welcome/welcome.html');
 check('panel: brak ukrywania', false, strpos($panel, 'localStorage') !== false || strpos($panel, 'hide-btn') !== false);
