@@ -243,6 +243,9 @@ foreach (array('brak zmiennej' => null, 'pusta' => '', 'inny użytkownik' => '2,
     check("pasek: $case", array(null, 0), array(persistentBar($users), count(LMSDB::$instance->queries)));
 }
 check('pasek: brak zaległych', null, persistentBar('7', 0));
+$footer = file_get_contents(__DIR__ . '/../templates/footer.html');
+check('pasek: krawędź 1 px na wydarzenie, najwyżej 1/3 ekranu', true,
+    strpos($footer, '--brajanek-edge: min({$brajanek_persistent.total}px, 33vh)') !== false);
 
 // --- szablon
 $panel = file_get_contents(__DIR__ . '/../templates/welcome/welcome.html');
