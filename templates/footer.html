@@ -60,11 +60,15 @@
         var side = menu && window.innerWidth > 800 ? menu.getBoundingClientRect() : null;
         bar.style.left = (side && side.width ? Math.max(0, side.right) : 0) + 'px';
         // tekst paska zawija się na wąskim ekranie, więc miejsce zależy od jego wysokości
-        document.documentElement.style.setProperty('--brajanek-space', (bar.offsetHeight + 20) + 'px');
+        // LMS pokazuje treść po załadowaniu, wcześniej wysokość wynosi 0
+        if (bar.offsetHeight) {
+            document.documentElement.style.setProperty('--brajanek-space', (bar.offsetHeight + 20) + 'px');
+        }
     }
     place();
     window.addEventListener('load', place);
     window.addEventListener('resize', place);
+    new ResizeObserver(place).observe(bar);
     // zwijanie menu zmienia klasę elementu body
     new MutationObserver(place).observe(document.body, {attributes: true, attributeFilter: ['class']});
 })();
