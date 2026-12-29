@@ -1,4 +1,10 @@
 {block name="module_content" prepend}
+{if !empty($brajanek_edit_error)}
+<div id="brajanek-edit-error" role="alert" style="margin: 0 0 10px 0; padding: 10px 15px; background: #c40000; color: #ffffff; font-weight: bold; border-radius: 3px;">
+    <i class="fas fa-exclamation-triangle"></i>
+    {$brajanek_edit_error|escape:'html'}
+</div>
+{/if}
 {if !empty($brajanek_feedback_error)}
 <div id="brajanek-feedback-error" role="alert" style="margin: 0 0 10px 0; padding: 10px 15px; background: #c40000; color: #ffffff; font-weight: bold; border-radius: 3px;">
     <i class="fas fa-exclamation-triangle"></i>

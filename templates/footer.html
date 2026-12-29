@@ -2,7 +2,7 @@
 {if !empty($brajanek_persistent) && empty($layout.popup)}
 <style>
 /* krawędź rośnie o 1 px na każde zaległe wydarzenie */
-:root { --brajanek-edge: min({$brajanek_persistent.total}px, 33vh); }
+:root { --brajanek-edge: min({$brajanek_persistent.total}px, 33vh); --brajanek-space: calc(60px + var(--brajanek-edge)); }
 </style>
 {literal}
 <style>
@@ -30,8 +30,8 @@
     to { filter: brightness(1.6); }
 }
 /* miejsce na pasek, żeby nie zasłaniał końca strony */
-#lms-ui-contents { padding-bottom: calc(60px + var(--brajanek-edge)) !important; }
-#lms-ui-back-to-top { bottom: calc(60px + var(--brajanek-edge)) !important; }
+#lms-ui-contents { padding-bottom: var(--brajanek-space) !important; }
+#lms-ui-back-to-top { bottom: var(--brajanek-space) !important; }
 @media (prefers-reduced-motion: reduce) {
     #brajanek-bar { animation: none; }
 }
@@ -44,9 +44,10 @@
     <div id="brajanek-bar-edge"></div>
     <div id="brajanek-bar-text">
     <i class="fas fa-exclamation-triangle"></i>
-    Masz zaległe wydarzenia: {$brajanek_persistent.total}. Zamknij je!
+    Masz zaległe wydarzenia: {$brajanek_persistent.total}.
+    {if $brajanek_persistent.remaining}LMS jest zablokowany. Dziś zamknięte: {$brajanek_persistent.closed_today}, do odblokowania zostało: {$brajanek_persistent.remaining}.{else}Zamknij je!{/if}
     <a href="?m=eventinfo&id={$brajanek_persistent.oldest_id}">Otwórz najstarsze</a>
-    <a href="?m=welcome">Pokaż listę</a>
+    {if !$brajanek_persistent.remaining}<a href="?m=welcome">Pokaż listę</a>{/if}
     </div>
 </div>
 {literal}
@@ -58,6 +59,8 @@
         var menu = document.getElementById('lms-ui-menu-panel');
         var side = menu && window.innerWidth > 800 ? menu.getBoundingClientRect() : null;
         bar.style.left = (side && side.width ? Math.max(0, side.right) : 0) + 'px';
+        // tekst paska zawija się na wąskim ekranie, więc miejsce zależy od jego wysokości
+        document.documentElement.style.setProperty('--brajanek-space', (bar.offsetHeight + 20) + 'px');
     }
     place();
     window.addEventListener('load', place);

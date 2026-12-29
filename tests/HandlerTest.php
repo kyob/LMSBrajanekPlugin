@@ -41,6 +41,8 @@ class LMSDB
     public $events = array();
     public $total = 0;
     public $oldest = null;
+    public $closed_today = 0;
+    public $own_overdue = null;
     public static function getInstance()
     {
         return self::$instance;
@@ -63,6 +65,12 @@ class LMSDB
         $this->queries[] = array($sql, $args);
         if (strpos($sql, 'SELECT closed') === 0) {
             return isset($this->events[0]['closed']) ? $this->events[0]['closed'] : null;
+        }
+        if (strpos($sql, 'SELECT 1 FROM events') === 0) {
+            return $this->own_overdue;
+        }
+        if (strpos($sql, 'closeduserid') !== false && strpos($sql, 'enddate') !== false) {
+            return $this->closed_today;
         }
         if (strpos($sql, 'SELECT events.id') === 0) {
             return $this->oldest;
@@ -110,6 +118,27 @@ class FakeSession
     }
 }
 
+class AccessRights
+{
+    public static $allowed = true;
+    public static function getInstance()
+    {
+        return new self;
+    }
+    public function checkRights($module, $rights, $global_allow = false)
+    {
+        return self::$allowed && $module === 'eventedit' && $rights === array('timetable_management');
+    }
+}
+
+class FakeLMS
+{
+    public function GetUserRights($id)
+    {
+        return array('timetable_management');
+    }
+}
+
 define('PLUGINS_DIR', '/plugins');
 class LMSBrajanekPlugin
 {
@@ -138,6 +167,11 @@ function setUpFakes(array $events = array())
     ConfigHelper::$require = true;
     ConfigHelper::$values = array();
     $GLOBALS['SESSION'] = new FakeSession;
+    $GLOBALS['LMS'] = new FakeLMS;
+    AccessRights::$allowed = true;
+    $_POST = array();
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    unset($_SERVER['HTTP_X_REQUESTED_WITH']);
     $_GET = array();
 }
 
@@ -233,7 +267,7 @@ function persistentBar($users, $total = 5)
     (new BrajanekHandler)->smartyInit(LMSSmarty::$instance);
     return isset(LMSSmarty::$instance->vars['brajanek_persistent']) ? LMSSmarty::$instance->vars['brajanek_persistent'] : null;
 }
-$bar = array('total' => 5, 'oldest_id' => 11);
+$bar = array('total' => 5, 'oldest_id' => 11, 'quota' => 5, 'closed_today' => 0, 'remaining' => 5);
 check('pasek: użytkownik z listy', $bar, persistentBar('2,7,15'));
 check('pasek: ten sam warunek co w panelu', array(array($today, $today), true),
     array(LMSDB::$instance->queries[0][1], strpos(LMSDB::$instance->queries[0][0], 'events.private = 0 OR events.userid = 7') !== false));
@@ -246,6 +280,107 @@ check('pasek: brak zaległych', null, persistentBar('7', 0));
 $footer = file_get_contents(__DIR__ . '/../templates/footer.html');
 check('pasek: krawędź 1 px na wydarzenie, najwyżej 1/3 ekranu', true,
     strpos($footer, '--brajanek-edge: min({$brajanek_persistent.total}px, 33vh)') !== false);
+
+// --- dzienna norma (zalogowany ma ID 7)
+function quotaSetUp(array $db = array(), $quota = null, $users = '7')
+{
+    setUpFakes();
+    foreach ($db + array('total' => 114, 'oldest' => 11) as $name => $value) {
+        LMSDB::$instance->$name = $value;
+    }
+    ConfigHelper::$values['brajanek.persistent_users'] = $users;
+    if ($quota !== null) {
+        ConfigHelper::$values['brajanek.daily_close_quota'] = $quota;
+    }
+}
+function openModule(array $get)
+{
+    $_GET = $get;
+    (new BrajanekHandler)->smartyInit(LMSSmarty::$instance);
+    try {
+        // LMS może utworzyć nowy obiekt dla każdego hooka
+        (new BrajanekHandler)->blockModules();
+    } catch (RedirectException $e) {
+        return $e->getMessage();
+    }
+    return null;
+}
+$form = '?m=eventedit&id=11';
+foreach (array('nodelist', 'welcome', 'eventlist', 'eventadd', 'eventdel', 'configlist') as $module) {
+    quotaSetUp();
+    check("norma: $module otwiera najstarsze", $form, openModule(array('m' => $module, 'id' => '3')));
+}
+quotaSetUp();
+check('norma: strona domyślna', $form, openModule(array()));
+foreach (array('eventedit', 'eventinfo', 'customerinfo', 'rtticketview', 'logout', 'chpasswd') as $module) {
+    quotaSetUp();
+    check("norma: $module dostępne", null, openModule(array('m' => $module, 'id' => '3')));
+}
+quotaSetUp(array('events' => array(array('closed' => 1))));
+check('norma: zamknięte wydarzenie niedostępne w edycji', $form, openModule(array('m' => 'eventedit', 'id' => '3', 'action' => 'open')));
+quotaSetUp(array('closed_today' => 4));
+check('norma: 4 z 5 blokuje', $form, openModule(array('m' => 'nodelist')));
+check('norma: pasek pokazuje postęp', array(4, 1),
+    array(LMSSmarty::$instance->vars['brajanek_persistent']['closed_today'], LMSSmarty::$instance->vars['brajanek_persistent']['remaining']));
+quotaSetUp(array('closed_today' => 5));
+check('norma: 5 z 5 odblokowuje', null, openModule(array('m' => 'nodelist')));
+check('norma: po wykonaniu pasek zostaje', 0, LMSSmarty::$instance->vars['brajanek_persistent']['remaining']);
+quotaSetUp(array('total' => 2));
+openModule(array('m' => 'eventedit'));
+check('norma: nie więcej niż zostało zaległych', 2, LMSSmarty::$instance->vars['brajanek_persistent']['remaining']);
+quotaSetUp();
+openModule(array('m' => 'nodelist'));
+$counting = array_values(array_filter(LMSDB::$instance->queries, function ($query) {
+    return strpos($query[0], 'closeduserid') !== false;
+}));
+check('norma: liczy własne zamknięcia zaległych od północy', array(1, array(7, $today, $today)), array(count($counting), $counting[0][1]));
+quotaSetUp(array('total' => 0));
+check('norma: brak zaległych', null, openModule(array('m' => 'nodelist')));
+quotaSetUp(array(), '0');
+check('norma: 0 wyłącza', null, openModule(array('m' => 'nodelist')));
+quotaSetUp(array(), '2');
+openModule(array('m' => 'eventedit'));
+check('norma: wartość z konfiguracji', 2, LMSSmarty::$instance->vars['brajanek_persistent']['remaining']);
+quotaSetUp(array(), null, '8');
+check('norma: użytkownik spoza listy', null, openModule(array('m' => 'nodelist')));
+quotaSetUp();
+AccessRights::$allowed = false;
+check('norma: bez prawa do edycji wydarzeń', null, openModule(array('m' => 'nodelist')));
+quotaSetUp();
+$_SERVER['REQUEST_METHOD'] = 'POST';
+check('norma: zapis formularza przechodzi', null, openModule(array('m' => 'nodeedit')));
+quotaSetUp();
+$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+check('norma: AJAX przechodzi', null, openModule(array('m' => 'indicators')));
+foreach (array('api', 'popup') as $param) {
+    quotaSetUp();
+    check("norma: $param przechodzi", null, openModule(array('m' => 'nodelist', $param => '1')));
+}
+
+$save = array('id' => 3, 'close' => 1, 'note' => 'Router wymieniony');
+quotaSetUp(array('events' => array(array('closed' => 0))));
+check('norma: krótka notatka blokuje', true, blocked(array('note' => ' zrobione. ') + $save));
+check('norma: 15 znaków przechodzi', false, blocked(array('note' => 'żółć żółć żółć!') + $save));
+quotaSetUp(array('events' => array(array('closed' => 0))), null, '8');
+check('norma: spoza listy krótka notatka przechodzi', false, blocked(array('note' => 'ok') + $save));
+quotaSetUp(array('events' => array(array('id' => 5, 'note' => 'ok'))));
+check('norma: szybkie zamknięcie z krótką notatką', '?m=eventedit&id=5&brajanek_feedback=1', quickClose(array('action' => 'close', 'id' => '5')));
+quotaSetUp(array('events' => array(array('closed' => 1))));
+check('norma: ponowny zapis zamkniętego odrzucony', true, blocked($save));
+quotaSetUp(array('events' => array(array('closed' => 1)), 'closed_today' => 5));
+check('norma: po wykonaniu zapis zamkniętego przechodzi', false, blocked($save));
+
+$edit = array('id' => 3, 'note' => '');
+quotaSetUp(array('events' => array(array('closed' => 0)), 'own_overdue' => 1));
+check('wypisanie: przycisk', '?m=eventedit&id=3&brajanek_unassign=1', quickClose(array('action' => 'unassign', 'id' => '3')));
+check('wypisanie: w formularzu', true, blocked($edit + array('userlist' => array('2'))));
+check('wypisanie: komunikat', true, !empty(LMSSmarty::$instance->vars['brajanek_edit_error']));
+check('wypisanie: pusta lista', true, blocked($edit));
+check('wypisanie: użytkownik zostaje', false, blocked($edit + array('userlist' => array('2', '7'))));
+quotaSetUp(array('events' => array(array('closed' => 0))));
+check('wypisanie: niezaległe przechodzi', null, quickClose(array('action' => 'unassign', 'id' => '3')));
+quotaSetUp(array('own_overdue' => 1), null, '8');
+check('wypisanie: spoza listy przechodzi', null, quickClose(array('action' => 'unassign', 'id' => '3')));
 
 // --- szablon
 $panel = file_get_contents(__DIR__ . '/../templates/welcome/welcome.html');

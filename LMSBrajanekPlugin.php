@@ -43,6 +43,10 @@ class LMSBrajanekPlugin extends LMSPlugin
                 'class' => 'BrajanekHandler',
                 'method' => 'smartyInit',
             ),
+            'access_table_initialized' => array(
+                'class' => 'BrajanekHandler',
+                'method' => 'blockModules',
+            ),
             'welcome_before_module_display' => array(
                 'class' => 'BrajanekHandler',
                 'method' => 'welcomeBrajanek',

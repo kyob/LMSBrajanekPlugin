@@ -15,6 +15,20 @@
 
 class BrajanekHandler
 {
+    /** Najkrótsza notatka przy zamykaniu dla użytkowników objętych dzienną normą */
+    const MIN_NOTE_LENGTH = 15;
+
+    /** Moduły dostępne przed wykonaniem dziennej normy */
+    const ALLOWED_MODULES = array(
+        'eventedit', 'eventinfo', 'eventinfoshort', 'eventnote', 'eventprint',
+        'customerinfo', 'customerinfoshort',
+        'rtticketview', 'rtticketinfo', 'rtmessageview', 'rtmessageadd', 'rtnoteadd', 'attachments',
+        'chpasswd', 'twofactorauthedit', 'twofactorauthinfo', 'logout',
+    );
+
+    /** Najstarsze zaległe wydarzenie, gdy dzienna norma nie jest wykonana */
+    private static $blocking_event = null;
+
     public function smartyInit(Smarty $hook_data)
     {
         $template_dirs = $hook_data->getTemplateDir();
@@ -33,11 +47,11 @@ class BrajanekHandler
      */
     private function assignPersistentBar(Smarty $smarty)
     {
-        $userid = intval(Auth::GetCurrentUser());
-        $users = preg_split('/[\s,;]+/', (string) ConfigHelper::getConfig('brajanek.persistent_users', ''));
-        if (!$userid || !in_array((string) $userid, $users, true)) {
+        self::$blocking_event = null;
+        if (!$this->isPersistentUser()) {
             return;
         }
+        $userid = intval(Auth::GetCurrentUser());
 
         $db = LMSDB::getInstance();
         $today = strtotime('today');
@@ -53,7 +67,101 @@ class BrajanekHandler
             LIMIT 1',
             array($today, $today)
         );
-        $smarty->assign('brajanek_persistent', array('total' => $total, 'oldest_id' => intval($oldest)));
+        $quota = $this->canEditEvents($userid) ? $this->dailyQuota() : 0;
+        $closed_today = $quota ? $this->closedToday($userid) : 0;
+        $remaining = max(0, min($quota - $closed_today, $total));
+        if ($remaining) {
+            self::$blocking_event = intval($oldest);
+        }
+        $smarty->assign('brajanek_persistent', array(
+            'total' => $total,
+            'oldest_id' => intval($oldest),
+            'quota' => $quota,
+            'closed_today' => $closed_today,
+            'remaining' => $remaining,
+        ));
+    }
+
+    private function isPersistentUser()
+    {
+        $userid = intval(Auth::GetCurrentUser());
+        $users = preg_split('/[\s,;]+/', (string) ConfigHelper::getConfig('brajanek.persistent_users', ''));
+        return $userid && in_array((string) $userid, $users, true);
+    }
+
+    private function dailyQuota()
+    {
+        return max(0, intval(ConfigHelper::getConfig('brajanek.daily_close_quota', 5)));
+    }
+
+    private function hasQuota()
+    {
+        return $this->dailyQuota() > 0 && $this->isPersistentUser();
+    }
+
+    /**
+     * Bez prawa do edycji wydarzeń użytkownik utknąłby na komunikacie o braku dostępu.
+     */
+    private function canEditEvents($userid)
+    {
+        global $LMS;
+
+        return AccessRights::getInstance()->checkRights('eventedit', $LMS->GetUserRights($userid) ?: array());
+    }
+
+    /**
+     * Zaległe wydarzenia zamknięte dziś przez użytkownika.
+     */
+    private function closedToday($userid)
+    {
+        $today = strtotime('today');
+        return intval(LMSDB::getInstance()->GetOne(
+            'SELECT COUNT(*) FROM events
+            WHERE closed = 1 AND closeduserid = ? AND closeddate >= ?
+                AND (CASE WHEN enddate <> 0 THEN enddate ELSE date END) < ?',
+            array($userid, $today, $today)
+        ));
+    }
+
+    private function isClosed($eventid)
+    {
+        return !empty(LMSDB::getInstance()->GetOne('SELECT closed FROM events WHERE id = ?', array(intval($eventid))));
+    }
+
+    private function isOwnOverdue($eventid)
+    {
+        $today = strtotime('today');
+        return !empty(LMSDB::getInstance()->GetOne(
+            'SELECT 1 FROM events WHERE ' . $this->overdueCondition(Auth::GetCurrentUser()) . ' AND events.id = ?',
+            array($today, $today, intval($eventid))
+        ));
+    }
+
+    /**
+     * Hook: access_table_initialized (przed każdym modułem)
+     *
+     * Do wykonania dziennej normy każda strona otwiera najstarsze zaległe wydarzenie.
+     * Zapis formularzy, AJAX, API i wyskakujące okna działają bez zmian.
+     * Wyłączenie: brajanek.daily_close_quota = 0
+     */
+    public function blockModules($hook_data = null)
+    {
+        global $SESSION;
+
+        if (self::$blocking_event === null || $_SERVER['REQUEST_METHOD'] === 'POST'
+            || isset($_GET['api']) || isset($_GET['ajax']) || isset($_GET['popup']) || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+            return $hook_data;
+        }
+
+        $module = isset($_GET['m']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['m']) : '';
+        // ponowne otwarcie lub zapis zamkniętego wydarzenia odświeża datę zamknięcia i zaliczałby normę
+        $allowed = in_array($module, self::ALLOWED_MODULES, true)
+            && !($module === 'eventedit' && !empty($_GET['id']) && $this->isClosed($_GET['id']));
+        if (!$allowed) {
+            $SESSION->redirect('?m=eventedit&id=' . self::$blocking_event);
+        }
+
+        return $hook_data;
     }
 
     private function feedbackRequired()
@@ -64,6 +172,16 @@ class BrajanekHandler
     private function isBlank($text)
     {
         return trim((string) $text) === '';
+    }
+
+    private function noteMissing($note)
+    {
+        return $this->hasQuota() ? mb_strlen(trim((string) $note), 'UTF-8') < self::MIN_NOTE_LENGTH : $this->isBlank($note);
+    }
+
+    private function noteHint()
+    {
+        return $this->hasQuota() ? ' Notatka musi mieć co najmniej ' . self::MIN_NOTE_LENGTH . ' znaków.' : '';
     }
 
     /**
@@ -89,25 +207,48 @@ class BrajanekHandler
     public function eventeditValidation(array $hook_data = array())
     {
         $event = isset($hook_data['event']) ? $hook_data['event'] : array();
-        if (empty($event['close']) || !$this->isBlank(isset($event['note']) ? $event['note'] : '') || !$this->feedbackRequired()) {
+        $message = $this->quotaViolation($event);
+        if ($message !== null) {
+            $hook_data['error']['brajanek'] = $message;
+            LMSSmarty::getInstance()->assign('brajanek_edit_error', $message);
+            return $hook_data;
+        }
+        if (empty($event['close']) || !$this->noteMissing(isset($event['note']) ? $event['note'] : '') || !$this->feedbackRequired()) {
             return $hook_data;
         }
 
         // edycja wydarzenia zamkniętego wcześniej to nie zamykanie
-        $closed = LMSDB::getInstance()->GetOne(
-            'SELECT closed FROM events WHERE id = ?',
-            array(isset($event['id']) ? intval($event['id']) : 0)
-        );
-        if (!empty($closed)) {
+        if ($this->isClosed(isset($event['id']) ? $event['id'] : 0)) {
             return $hook_data;
         }
 
-        $message = 'Nie zamknięto wydarzenia. Wpisz w polu „Notatka”, co zostało zrobione, i zapisz ponownie.';
+        $message = 'Nie zamknięto wydarzenia. Wpisz w polu „Notatka”, co zostało zrobione, i zapisz ponownie.' . $this->noteHint();
         // formularz LMS nie wyświetla błędu pola „note”, dlatego komunikat pokazuje szablon pluginu
         $hook_data['error']['note'] = $message;
         LMSSmarty::getInstance()->assign('brajanek_feedback_error', $message);
 
         return $hook_data;
+    }
+
+    /**
+     * Zapis, który pozwoliłby ominąć dzienną normę. Zwraca komunikat albo null.
+     */
+    private function quotaViolation(array $event)
+    {
+        if (empty($event['id']) || !$this->hasQuota()) {
+            return null;
+        }
+        $userid = intval(Auth::GetCurrentUser());
+        if ($this->isClosed($event['id'])) {
+            return $this->closedToday($userid) < $this->dailyQuota()
+                ? 'Nie zapisano. Zamknięte wydarzenie można zmienić dopiero po wykonaniu dziennej normy.'
+                : null;
+        }
+        $users = isset($event['userlist']) && is_array($event['userlist']) ? array_map('intval', $event['userlist']) : array();
+        if (empty($event['close']) && !in_array($userid, $users, true) && $this->isOwnOverdue($event['id'])) {
+            return 'Nie zapisano. Nie możesz wypisać się z zaległego wydarzenia.';
+        }
+        return null;
     }
 
     /**
@@ -124,9 +265,18 @@ class BrajanekHandler
             $missing = intval($_GET['brajanek_feedback']);
             LMSSmarty::getInstance()->assign(
                 'brajanek_feedback_error',
-                'Nie zamknięto wydarzenia. Wpisz w polu „Notatka”, co zostało zrobione, i zapisz.'
+                'Nie zamknięto wydarzenia. Wpisz w polu „Notatka”, co zostało zrobione, i zapisz.' . $this->noteHint()
                 . ($missing > 1 ? ' Liczba wydarzeń bez notatki w tym zgłoszeniu: ' . $missing . '.' : '')
             );
+        }
+
+        if (!empty($_GET['brajanek_unassign'])) {
+            LMSSmarty::getInstance()->assign('brajanek_edit_error', 'Nie możesz wypisać się z zaległego wydarzenia.');
+        }
+
+        if (isset($_GET['action']) && $_GET['action'] === 'unassign' && !empty($_GET['id'])
+            && $this->hasQuota() && $this->isOwnOverdue($_GET['id'])) {
+            $SESSION->redirect('?m=eventedit&id=' . intval($_GET['id']) . '&brajanek_unassign=1');
         }
 
         if (!isset($_GET['action']) || $_GET['action'] !== 'close' || !$this->feedbackRequired()) {
@@ -148,7 +298,7 @@ class BrajanekHandler
 
         $missing = array();
         foreach ($events ?: array() as $event) {
-            if ($this->isBlank($event['note'])) {
+            if ($this->noteMissing($event['note'])) {
                 $missing[] = intval($event['id']);
             }
         }
