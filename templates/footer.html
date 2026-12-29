@@ -44,9 +44,10 @@
     <div id="brajanek-bar-edge"></div>
     <div id="brajanek-bar-text">
     <i class="fas fa-exclamation-triangle"></i>
-    Masz zaległe wydarzenia: {$brajanek_persistent.total}. Zamknij je!
+    Masz zaległe wydarzenia: {$brajanek_persistent.total}.
+    {if $brajanek_persistent.remaining}LMS jest zablokowany. Dziś zamknięte: {$brajanek_persistent.closed_today}, do odblokowania zostało: {$brajanek_persistent.remaining}.{else}Zamknij je!{/if}
     <a href="?m=eventinfo&id={$brajanek_persistent.oldest_id}">Otwórz najstarsze</a>
-    <a href="?m=welcome">Pokaż listę</a>
+    {if !$brajanek_persistent.remaining}<a href="?m=welcome">Pokaż listę</a>{/if}
     </div>
 </div>
 {literal}
