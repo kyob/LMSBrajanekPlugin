@@ -1,6 +1,9 @@
 # Wygenerowane przez workflow-kit. Uruchamia scripts/check.sh na każdym pushu i PR.
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
