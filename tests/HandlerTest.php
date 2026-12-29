@@ -40,6 +40,7 @@ class LMSDB
     public $queries = array();
     public $events = array();
     public $total = 0;
+    public $oldest = null;
     public static function getInstance()
     {
         return self::$instance;
@@ -63,11 +64,27 @@ class LMSDB
         if (strpos($sql, 'SELECT closed') === 0) {
             return isset($this->events[0]['closed']) ? $this->events[0]['closed'] : null;
         }
+        if (strpos($sql, 'SELECT events.id') === 0) {
+            return $this->oldest;
+        }
         return $this->total;
     }
 }
 
-class LMSSmarty
+class Smarty
+{
+    private $template_dirs = array('lms');
+    public function getTemplateDir()
+    {
+        return $this->template_dirs;
+    }
+    public function setTemplateDir($dirs)
+    {
+        $this->template_dirs = $dirs;
+    }
+}
+
+class LMSSmarty extends Smarty
 {
     public static $instance;
     public $vars = array();
@@ -91,6 +108,12 @@ class FakeSession
     {
         throw new RedirectException($url);
     }
+}
+
+define('PLUGINS_DIR', '/plugins');
+class LMSBrajanekPlugin
+{
+    const PLUGIN_DIRECTORY_NAME = 'LMSBrajanekPlugin';
 }
 
 require __DIR__ . '/../handlers/BrajanekHandler.php';
@@ -198,6 +221,29 @@ $week_start = LMSSmarty::$instance->vars['brajanek_stats']['week_start'];
 check('start: tydzień od poniedziałku 00:00', '1 00:00:00', date('N H:i:s', $week_start));
 check('start: poniedziałek z bieżącego tygodnia', date('o-W'), date('o-W', $week_start));
 
+// --- stałe powiadomienie dla wybranych użytkowników (zalogowany ma ID 7)
+function persistentBar($users, $total = 5)
+{
+    setUpFakes();
+    LMSDB::$instance->total = $total;
+    LMSDB::$instance->oldest = 11;
+    if ($users !== null) {
+        ConfigHelper::$values['brajanek.persistent_users'] = $users;
+    }
+    (new BrajanekHandler)->smartyInit(LMSSmarty::$instance);
+    return isset(LMSSmarty::$instance->vars['brajanek_persistent']) ? LMSSmarty::$instance->vars['brajanek_persistent'] : null;
+}
+$bar = array('total' => 5, 'oldest_id' => 11);
+check('pasek: użytkownik z listy', $bar, persistentBar('2,7,15'));
+check('pasek: ten sam warunek co w panelu', array(array($today, $today), true),
+    array(LMSDB::$instance->queries[0][1], strpos(LMSDB::$instance->queries[0][0], 'events.private = 0 OR events.userid = 7') !== false));
+check('pasek: katalog szablonów pluginu', '/plugins/LMSBrajanekPlugin/templates', LMSSmarty::$instance->getTemplateDir()[0]);
+check('pasek: spacje i błędne wpisy', $bar, persistentBar(' abc, ,7 ; -3'));
+foreach (array('brak zmiennej' => null, 'pusta' => '', 'inny użytkownik' => '2,15', 'podobne ID' => '77,17,7a,-7') as $case => $users) {
+    check("pasek: $case", array(null, 0), array(persistentBar($users), count(LMSDB::$instance->queries)));
+}
+check('pasek: brak zaległych', null, persistentBar('7', 0));
+
 // --- szablon
 $panel = file_get_contents(__DIR__ . '/../templates/welcome/welcome.html');
 check('panel: brak ukrywania', false, strpos($panel, 'localStorage') !== false || strpos($panel, 'hide-btn') !== false);
@@ -205,7 +251,7 @@ check('panel: brak ukrywania', false, strpos($panel, 'localStorage') !== false |
 // --- plugin nie zmienia bazy
 $root = __DIR__ . '/..';
 check('baza: brak plików schematu', array(), glob($root . '/doc/lms.*'));
-$sources = array_merge(array($root . '/LMSBrajanekPlugin.php'), glob($root . '/handlers/*.php'), glob($root . '/templates/*/*.html'));
+$sources = array_merge(array($root . '/LMSBrajanekPlugin.php'), glob($root . '/handlers/*.php'), glob($root . '/templates/*.html'), glob($root . '/templates/*/*.html'));
 $code = implode("\n", array_map('file_get_contents', $sources));
 check('baza: brak wersji schematu i tabeli', 0, preg_match('/PLUGIN_DB_?VERSION|brajanek_reschedule/', $code));
 check('baza: brak zapisu', 0, preg_match('/->Execute\(|INSERT INTO|DELETE FROM|UPDATE \w+ SET/i', $code));

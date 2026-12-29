@@ -23,7 +23,37 @@ class BrajanekHandler
             PLUGINS_DIR . DIRECTORY_SEPARATOR . LMSBrajanekPlugin::PLUGIN_DIRECTORY_NAME . DIRECTORY_SEPARATOR . 'templates'
         );
         $hook_data->setTemplateDir($template_dirs);
+        $this->assignPersistentBar($hook_data);
         return $hook_data;
+    }
+
+    /**
+     * Dane paska na każdej stronie LMS (templates/footer.html).
+     * Pasek widzą użytkownicy z brajanek.persistent_users (ID po przecinku), którzy mają zaległe wydarzenia.
+     */
+    private function assignPersistentBar(Smarty $smarty)
+    {
+        $userid = intval(Auth::GetCurrentUser());
+        $users = preg_split('/[\s,;]+/', (string) ConfigHelper::getConfig('brajanek.persistent_users', ''));
+        if (!$userid || !in_array((string) $userid, $users, true)) {
+            return;
+        }
+
+        $db = LMSDB::getInstance();
+        $today = strtotime('today');
+        $condition = $this->overdueCondition($userid);
+        $total = intval($db->GetOne('SELECT COUNT(*) FROM events WHERE ' . $condition, array($today, $today)));
+        if (!$total) {
+            return;
+        }
+        $oldest = $db->GetOne(
+            'SELECT events.id FROM events
+            WHERE ' . $condition . '
+            ORDER BY (CASE WHEN events.enddate <> 0 THEN events.enddate ELSE events.date END), events.id
+            LIMIT 1',
+            array($today, $today)
+        );
+        $smarty->assign('brajanek_persistent', array('total' => $total, 'oldest_id' => intval($oldest)));
     }
 
     private function feedbackRequired()

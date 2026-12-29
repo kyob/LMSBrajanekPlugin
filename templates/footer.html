@@ -1,0 +1,60 @@
+{block name="footer" prepend}
+{if !empty($brajanek_persistent) && empty($layout.popup)}
+{literal}
+<style>
+#brajanek-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45; /* pod menu mobilnym (50) i przyciskiem powrotu na górę (60) */
+    padding: 10px 15px;
+    background: #c40000;
+    color: #ffffff;
+    text-align: center;
+    font-weight: bold;
+    font-size: 16px;
+    box-shadow: 0 -3px 10px rgba(0, 0, 0, 0.5);
+    animation: brajanek-bar-blink 1s steps(2, start) infinite;
+}
+#brajanek-bar a { color: #ffffff; text-decoration: underline; margin-left: 15px; white-space: nowrap; }
+@keyframes brajanek-bar-blink {
+    to { filter: brightness(1.6); }
+}
+/* miejsce na pasek, żeby nie zasłaniał końca strony */
+#lms-ui-contents { padding-bottom: 60px !important; }
+#lms-ui-back-to-top { bottom: 60px !important; }
+@media (prefers-reduced-motion: reduce) {
+    #brajanek-bar { animation: none; }
+}
+@media print {
+    #brajanek-bar { display: none; }
+}
+</style>
+{/literal}
+<div id="brajanek-bar" class="no-print" role="alert">
+    <i class="fas fa-exclamation-triangle"></i>
+    Masz zaległe wydarzenia: {$brajanek_persistent.total}. Zamknij je!
+    <a href="?m=eventinfo&id={$brajanek_persistent.oldest_id}">Otwórz najstarsze</a>
+    <a href="?m=welcome">Pokaż listę</a>
+</div>
+{literal}
+<script>
+// pasek zaczyna się za menu bocznym, żeby nie zasłaniał jego ostatnich pozycji
+(function () {
+    var bar = document.getElementById('brajanek-bar');
+    function place() {
+        var menu = document.getElementById('lms-ui-menu-panel');
+        var side = menu && window.innerWidth > 800 ? menu.getBoundingClientRect() : null;
+        bar.style.left = (side && side.width ? Math.max(0, side.right) : 0) + 'px';
+    }
+    place();
+    window.addEventListener('load', place);
+    window.addEventListener('resize', place);
+    // zwijanie menu zmienia klasę elementu body
+    new MutationObserver(place).observe(document.body, {attributes: true, attributeFilter: ['class']});
+})();
+</script>
+{/literal}
+{/if}
+{/block}
