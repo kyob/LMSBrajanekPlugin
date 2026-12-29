@@ -3,9 +3,7 @@
 ## Nieopublikowane
 
 - Usunięty przycisk „Ukryj”. Wydarzenia ukryte wcześniej wracają na listę.
-- Strona startowa otwiera najstarsze wydarzenie zaległe ponad 3 dni, dopóki użytkownik nie obsłuży jednego danego dnia.
-- Przełożenie zaległego wydarzenia wymaga powodu i terminu do 30 dni naprzód.
-- Nowa tabela `brajanek_reschedules` z historią przełożeń.
+- Plugin nie tworzy tabel w bazie. Usunięte: tabela `brajanek_reschedules`, powód, limit i historia przełożeń, blokada przeciągania, przekierowanie do najstarszego wydarzenia.
 - Blokada zamykania bez notatki obejmuje przyciski „Zamknij” i „Zamknij wszystkie”. Wcześniej działała tylko w formularzu.
 - Informacją zwrotną jest tylko pole `note`. Formularz pokazuje powód blokady.
 - Edycja wydarzenia zamkniętego wcześniej nie wymaga notatki.
