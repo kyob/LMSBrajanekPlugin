@@ -14,7 +14,7 @@ Natrętne powiadomienie o **przeterminowanych, niezamkniętych wydarzeniach z te
 - **Wymuszanie informacji zwrotnej przy zamykaniu** (bez zmian w core): nie można zamknąć wydarzenia bez notatki (`note`). Opis zadania nie wystarcza. Wyłączenie: `brajanek.require_feedback_on_close = false`.
   - Formularz edycji: hook `eventedit_validation_before_submit` blokuje zapis i pokazuje komunikat.
   - Przyciski „Zamknij” i „Zamknij wszystkie” w zgłoszeniu: hook `eventedit_on_load` kieruje do formularza pierwszego wydarzenia bez notatki.
-- **Stałe powiadomienie dla wybranych użytkowników**: `brajanek.persistent_users` zawiera ID użytkowników po przecinku, np. `2,7,15`. Na dole każdej strony LMS widzą oni czerwony pasek z liczbą zaległych i linkiem do najstarszego wydarzenia. Paska nie da się zamknąć. Znika, gdy użytkownik nie ma zaległych. Domyślnie lista jest pusta.
+- **Stałe powiadomienie dla wybranych użytkowników**: `brajanek.persistent_users` zawiera ID użytkowników po przecinku, np. `2,7,15`. Na dole każdej strony LMS widzą oni czerwony pasek z liczbą zaległych i linkiem do najstarszego wydarzenia. Krawędź nad paskiem ma 1 px na każde zaległe wydarzenie, najwyżej 1/3 wysokości ekranu. Paska nie da się zamknąć. Znika, gdy użytkownik nie ma zaległych. Domyślnie lista jest pusta.
 - **Eskalacja**: wydarzenia zaległe o >= `brajanek.escalation_days` (domyślnie 7) dni — osobny czerwony wiersz i plakietka „BARDZO ZALEGŁE”, sortowane na górze listy.
 - **Statystyki** nad tabelą: ile wydarzeń zamknął zalogowany użytkownik w tym tygodniu (od poniedziałku) i ile ma zaległych przypisanych.
 

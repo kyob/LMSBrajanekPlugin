@@ -2,7 +2,7 @@
 
 ## Nieopublikowane
 
-- Nowa opcja `brajanek.persistent_users`: stały pasek o zaległych na każdej stronie LMS dla wybranych użytkowników.
+- Nowa opcja `brajanek.persistent_users`: stały pasek o zaległych na każdej stronie LMS dla wybranych użytkowników. Krawędź nad paskiem rośnie z liczbą zaległych.
 - Usunięty przycisk „Ukryj”. Wydarzenia ukryte wcześniej wracają na listę.
 - Plugin nie tworzy tabel w bazie. Usunięte: tabela `brajanek_reschedules`, powód, limit i historia przełożeń, blokada przeciągania, przekierowanie do najstarszego wydarzenia.
 - Blokada zamykania bez notatki obejmuje przyciski „Zamknij” i „Zamknij wszystkie”. Wcześniej działała tylko w formularzu.
