@@ -2,7 +2,8 @@
 
 /*
  * Testy BrajanekHandler bez LMS: klasy LMS są zastąpione atrapami.
- * Uruchomienie: php tests/HandlerTest.php
+ * Uruchomienie: php tests/HandlerTest.phpt
+ * Rozszerzenie .phpt: Composer w LMS nie dodaje atrap do autoloadera.
  */
 
 date_default_timezone_set('Europe/Warsaw');
