@@ -2,6 +2,7 @@
 
 ## Nieopublikowane
 
+- Klasy zastępcze z testów nie trafiają do autoloadera LMS. Wcześniej `composer dump-autoload` powodował HTTP 500.
 - Po zapisie wydarzenia LMS nie wraca do pustego formularza edycji.
 - Dzienna norma dla `brajanek.persistent_users`: LMS jest zablokowany do zamknięcia `brajanek.daily_close_quota` zaległych wydarzeń (domyślnie 5).
 - Nowa opcja `brajanek.persistent_users`: stały pasek o zaległych na każdej stronie LMS dla wybranych użytkowników. Krawędź nad paskiem rośnie z liczbą zaległych.
